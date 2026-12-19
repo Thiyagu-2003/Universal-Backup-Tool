@@ -51,26 +51,29 @@ public partial class JobCardViewModel : ObservableObject
     public bool UseVss => Model.UseVss;
     public List<string> Destinations => Model.Destinations;
     public bool IsSqlServer => Model.IsSqlServer;
-    public bool IsIis => !Model.IsSqlServer && (Model.SourceFolder?.StartsWith("IIS:", StringComparison.OrdinalIgnoreCase) == true);
+    public bool IsDatabase => Model.IsDatabase;
+    public bool IsIis => !Model.IsSqlServer && !Model.IsDatabase && (Model.SourceFolder?.StartsWith("IIS:", StringComparison.OrdinalIgnoreCase) == true);
     public string Kind => Model.Kind;
 
     // Sentence case Kind Chip Name (§2.2, §4.2)
     public string KindChipName => IsSqlServer
         ? "SQL Server"
-        : (IsIis ? "IIS website" : "Folder");
+        : IsDatabase
+            ? (Model.Database?.EngineDisplayName ?? "Database")
+            : (IsIis ? "IIS website" : "Folder");
 
     // Backward-compat KindBadge for any legacy bindings
     public string KindBadge => KindChipName;
-    public string KindBadgeColor => IsSqlServer ? "#7C4DFF" : (IsIis ? "#00A0AE" : "#2D5BFF");
+    public string KindBadgeColor => (IsSqlServer || IsDatabase) ? "#7C4DFF" : (IsIis ? "#00A0AE" : "#2D5BFF");
 
     public Geometry KindIconGeometry => (Application.Current?.TryFindResource(
-        IsSqlServer ? "IconSqlServer" : (IsIis ? "IconIisSites" : "IconFolder")) as Geometry) ?? Geometry.Empty;
+        (IsSqlServer || IsDatabase) ? "IconSqlServer" : (IsIis ? "IconIisSites" : "IconFolder")) as Geometry) ?? Geometry.Empty;
 
     public Brush KindBrush => (Application.Current?.TryFindResource(
-        IsSqlServer ? "BrushOrchid" : (IsIis ? "BrushTeal" : "BrushCobalt")) as Brush) ?? Brushes.Blue;
+        (IsSqlServer || IsDatabase) ? "BrushOrchid" : (IsIis ? "BrushTeal" : "BrushCobalt")) as Brush) ?? Brushes.Blue;
 
     public Brush KindSoftBrush => (Application.Current?.TryFindResource(
-        IsSqlServer ? "BrushOrchidSoft" : (IsIis ? "BrushTealSoft" : "BrushCobaltSoft")) as Brush) ?? Brushes.LightBlue;
+        (IsSqlServer || IsDatabase) ? "BrushOrchidSoft" : (IsIis ? "BrushTealSoft" : "BrushCobaltSoft")) as Brush) ?? Brushes.LightBlue;
 
     public string StatusText => (Model.LastRunStatus?.ToUpperInvariant()) switch
     {

@@ -5,6 +5,7 @@ using UniBackup.Core.Models;
 using UniBackup.Engine.Pipeline;
 using UniBackup.Engine.Services;
 using UniBackup.Infrastructure.Compression;
+using UniBackup.Infrastructure.Databases;
 using UniBackup.Infrastructure.Logging;
 using UniBackup.Infrastructure.Notifications;
 using UniBackup.Infrastructure.Security;
@@ -45,7 +46,7 @@ public static class Program
         var schedulerService = new WinTaskSchedulerService();
         var iisService = new IisSiteDiscoveryService();
 
-        var pipeline = new BackupPipeline(archiveService, storageProviders, emailService, webhookService, configService, new SqlServerBackupService(crypto));
+        var pipeline = new BackupPipeline(archiveService, storageProviders, emailService, webhookService, configService, new SqlServerBackupService(crypto), new DatabaseBackupService(crypto));
         var batchRunner = new BatchBackupRunner(pipeline, configService, emailService);
         var diagnostics = new ServerDiagnosticsService(storageProviders, emailService, iisService, configService);
 

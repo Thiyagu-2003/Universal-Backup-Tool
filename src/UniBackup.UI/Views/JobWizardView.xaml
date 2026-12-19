@@ -84,9 +84,11 @@
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="12"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
@@ -166,6 +168,36 @@
                                                     <StackPanel Grid.Column="1">
                                                         <TextBlock Text="SQL Server databases" FontWeight="SemiBold" FontSize="{StaticResource FontSizeCardHeader}" Foreground="{DynamicResource BrushInk}"/>
                                                         <TextBlock Text="Full, differential and log backups with restore chains" FontSize="{StaticResource FontSizeSecondary}" Foreground="{DynamicResource BrushInkMuted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushOrchid}"/>
+                                                    <Setter TargetName="bd" Property="BorderThickness" Value="2"/>
+                                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushOrchidSoft}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </RadioButton.Template>
+                                </RadioButton>
+
+                                <!-- Radio Card 4: Other Databases (PostgreSQL, MySQL, MariaDB, SQLite, MongoDB) -->
+                                <RadioButton Grid.Column="6" IsChecked="{Binding IsDatabase, Mode=TwoWay}" GroupName="SourceTypeGroup" Cursor="Hand">
+                                    <RadioButton.Template>
+                                        <ControlTemplate TargetType="{x:Type RadioButton}">
+                                            <Border x:Name="bd" Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushLine}" BorderThickness="1" CornerRadius="12" Padding="18,16">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource BrushOrchidSoft}" Margin="0,0,14,0" VerticalAlignment="Top">
+                                                        <Path Data="{StaticResource IconSqlServer}" Fill="{DynamicResource BrushOrchid}" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="Other databases" FontWeight="SemiBold" FontSize="{StaticResource FontSizeCardHeader}" Foreground="{DynamicResource BrushInk}"/>
+                                                        <TextBlock Text="PostgreSQL, MySQL, MariaDB, SQLite &amp; MongoDB" FontSize="{StaticResource FontSizeSecondary}" Foreground="{DynamicResource BrushInkMuted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -327,6 +359,95 @@
                             <Border Background="{DynamicResource BrushSunken}" CornerRadius="8" Padding="14,10" Margin="0,8,0,0">
                                 <TextBlock Text="Databases in Simple recovery model automatically skip transaction log backups." FontSize="{StaticResource FontSizeHelp}" Foreground="{DynamicResource BrushInkMuted}"/>
                             </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 4. Multi-Database Settings (PostgreSQL, MySQL, MariaDB, SQLite, MongoDB) -->
+                    <Border Visibility="{Binding IsDatabase, Converter={StaticResource BoolToVis}}" Style="{StaticResource Card}" Padding="24">
+                        <StackPanel>
+                            <TextBlock Text="Database engine" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                            <ComboBox ItemsSource="{Binding AvailableDatabaseEngines}"
+                                      SelectedItem="{Binding DbEngine, Mode=TwoWay}"
+                                      Style="{StaticResource FieldComboBox}"
+                                      Margin="0,6,0,0"/>
+
+                            <!-- SQLite file path -->
+                            <StackPanel Visibility="{Binding IsDbSqlite, Converter={StaticResource BoolToVis}}" Margin="0,16,0,0">
+                                <TextBlock Text="SQLite database file" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding DbSqliteFilePath, UpdateSourceTrigger=PropertyChanged}"
+                                             Tag="C:\Data\app.db"
+                                             Style="{StaticResource FieldInput}"/>
+                                    <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseSqliteFileCommand}" Style="{StaticResource SecondaryButton}" Padding="16,10"/>
+                                </Grid>
+                                <TextBlock Text="Uses SQLite Online Backup API — safe even while the database is in use." FontSize="{StaticResource FontSizeHelp}" Foreground="{DynamicResource BrushInkFaint}" Margin="0,6,0,0"/>
+                            </StackPanel>
+
+                            <!-- Server-based DBs (PostgreSQL, MySQL, MariaDB, MongoDB) -->
+                            <StackPanel Visibility="{Binding IsDbServerEngine, Converter={StaticResource BoolToVis}}" Margin="0,16,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Host" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                        <TextBox Text="{Binding DbHost, UpdateSourceTrigger=PropertyChanged}" Tag="localhost" Style="{StaticResource FieldInput}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Port (optional)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                        <TextBox Text="{Binding DbPort, UpdateSourceTrigger=PropertyChanged}" Tag="Default" Style="{StaticResource FieldInputMono}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Database name" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                        <TextBox Text="{Binding DbName, UpdateSourceTrigger=PropertyChanged}" Tag="e.g. production_db" Style="{StaticResource FieldInput}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="2" Content="All databases" IsChecked="{Binding DbAllDatabases, Mode=TwoWay}" VerticalAlignment="Bottom" Margin="0,0,0,10"/>
+                                </Grid>
+
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Username" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                        <TextBox Text="{Binding DbUsername, UpdateSourceTrigger=PropertyChanged}" Tag="e.g. postgres / root" Style="{StaticResource FieldInput}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Password" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                        <TextBox Text="{Binding DbPassword, UpdateSourceTrigger=PropertyChanged}" Tag="Database password" Style="{StaticResource FieldInput}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="CLI tool path (optional, auto-detected if blank)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}" Margin="0,16,0,0"/>
+                                <TextBox Text="{Binding DbToolPath, UpdateSourceTrigger=PropertyChanged}" Tag="Auto-detect pg_dump / mysqldump / mongodump" Style="{StaticResource FieldInput}" Margin="0,6,0,0"/>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <CheckBox Content="Require SSL/TLS" IsChecked="{Binding DbUseSsl, Mode=TwoWay}" Margin="0,0,20,0"/>
+                                    <CheckBox Content="Compress dump output" IsChecked="{Binding DbCompressOutput, Mode=TwoWay}"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <Button Content="Test connection &amp; tool" Command="{Binding TestDatabaseConnectionCommand}" Style="{StaticResource SecondaryButton}" Padding="16,8"/>
+                                <TextBlock Text="{Binding DbConnectionStatus}" VerticalAlignment="Center" Margin="14,0,0,0" FontSize="{StaticResource FontSizeSecondary}" Foreground="{DynamicResource BrushInkMuted}"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>

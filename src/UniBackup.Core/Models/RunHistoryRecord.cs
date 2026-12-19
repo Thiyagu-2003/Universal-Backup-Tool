@@ -53,7 +53,7 @@ public class RunHistoryRecord
     public string Status { get; set; } = "SUCCESS"; // "SUCCESS", "PARTIAL", "FAILED"
 
     [JsonPropertyName("kind")]
-    public string Kind { get; set; } = "folder"; // "folder", "sqlserver"
+    public string Kind { get; set; } = "folder"; // "folder", "sqlserver", "database"
 
     [JsonPropertyName("trigger")]
     public string Trigger { get; set; } = "Schedule"; // "Schedule", "Manual", "NightlyBatch", "Cli"

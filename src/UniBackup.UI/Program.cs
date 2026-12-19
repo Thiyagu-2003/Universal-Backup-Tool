@@ -8,6 +8,7 @@ using UniBackup.Core.Models;
 using UniBackup.Engine.Pipeline;
 using UniBackup.Engine.Services;
 using UniBackup.Infrastructure.Compression;
+using UniBackup.Infrastructure.Databases;
 using UniBackup.Infrastructure.Logging;
 using UniBackup.Infrastructure.Notifications;
 using UniBackup.Infrastructure.Security;
@@ -160,6 +161,7 @@ public static class Program
         builder.Services.AddSingleton<INotificationService, EmailNotificationService>();
         builder.Services.AddSingleton<WebhookNotificationService>();
         builder.Services.AddSingleton<SqlServerBackupService>();
+        builder.Services.AddSingleton<DatabaseBackupService>();
         builder.Services.AddSingleton<BackupPipeline>();
         builder.Services.AddSingleton<BatchBackupRunner>();
         builder.Services.AddHostedService<CloudPackerWorker>();
@@ -192,7 +194,7 @@ public static class Program
         var webhookService = new WebhookNotificationService();
         var iisService = new IisSiteDiscoveryService();
 
-        var pipeline = new BackupPipeline(archiveService, storageProviders, emailService, webhookService, configService, new SqlServerBackupService(crypto));
+        var pipeline = new BackupPipeline(archiveService, storageProviders, emailService, webhookService, configService, new SqlServerBackupService(crypto), new DatabaseBackupService(crypto));
         var batchRunner = new BatchBackupRunner(pipeline, configService, emailService);
         var diagnostics = new ServerDiagnosticsService(storageProviders, emailService, iisService, configService);
 

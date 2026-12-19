@@ -5,6 +5,7 @@ using UniBackup.Core.Common;
 using UniBackup.Core.Interfaces;
 using UniBackup.Core.Models;
 using UniBackup.Engine.Services;
+using UniBackup.Infrastructure.Databases;
 using UniBackup.Infrastructure.Security;
 using UniBackup.Infrastructure.Sql;
 using UniBackup.UI.Dialogs;
@@ -48,7 +49,7 @@ public partial class NewBackupViewModel : ObservableObject
     public bool IsStep4 => CurrentStep == 4;
 
     [ObservableProperty]
-    private string _kind = "folder"; // "folder" | "sqlserver" | "iis"
+    private string _kind = "folder"; // "folder" | "sqlserver" | "iis" | "database"
 
     public bool IsSqlServer
     {
@@ -57,6 +58,17 @@ public partial class NewBackupViewModel : ObservableObject
         {
             if (value) Kind = "sqlserver";
             else if (Kind == "sqlserver") Kind = "folder";
+            NotifyKindProps();
+        }
+    }
+
+    public bool IsDatabase
+    {
+        get => Kind.Equals("database", StringComparison.OrdinalIgnoreCase);
+        set
+        {
+            if (value) Kind = "database";
+            else if (Kind == "database") Kind = "folder";
             NotifyKindProps();
         }
     }
@@ -74,7 +86,7 @@ public partial class NewBackupViewModel : ObservableObject
 
     public bool IsFolder
     {
-        get => !IsSqlServer && !IsIisSite;
+        get => !IsSqlServer && !IsIisSite && !IsDatabase;
         set
         {
             if (value) Kind = "folder";
@@ -87,6 +99,7 @@ public partial class NewBackupViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Kind));
         OnPropertyChanged(nameof(IsSqlServer));
+        OnPropertyChanged(nameof(IsDatabase));
         OnPropertyChanged(nameof(IsIisSite));
         OnPropertyChanged(nameof(IsFolder));
         UpdateLiveScheduleSummary();
@@ -161,6 +174,50 @@ public partial class NewBackupViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _sqlVerify = true;
+
+    // Multi-Database (PostgreSQL, MySQL, MariaDB, SQLite, MongoDB) Settings
+    public IReadOnlyList<DatabaseEngine> AvailableDatabaseEngines { get; } = Enum.GetValues<DatabaseEngine>();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDbSqlite))]
+    [NotifyPropertyChangedFor(nameof(IsDbServerEngine))]
+    private DatabaseEngine _dbEngine = DatabaseEngine.PostgreSql;
+
+    public bool IsDbSqlite => DbEngine == DatabaseEngine.Sqlite;
+    public bool IsDbServerEngine => DbEngine != DatabaseEngine.Sqlite;
+
+    [ObservableProperty]
+    private string _dbHost = "localhost";
+
+    [ObservableProperty]
+    private string _dbPort = "";
+
+    [ObservableProperty]
+    private string _dbName = "";
+
+    [ObservableProperty]
+    private bool _dbAllDatabases = false;
+
+    [ObservableProperty]
+    private string _dbUsername = "";
+
+    [ObservableProperty]
+    private string _dbPassword = "";
+
+    [ObservableProperty]
+    private string _dbSqliteFilePath = "";
+
+    [ObservableProperty]
+    private string _dbToolPath = "";
+
+    [ObservableProperty]
+    private bool _dbUseSsl = false;
+
+    [ObservableProperty]
+    private bool _dbCompressOutput = true;
+
+    [ObservableProperty]
+    private string _dbConnectionStatus = "";
 
     [ObservableProperty]
     private bool _sqlRunCheckDb = false;
@@ -405,6 +462,30 @@ public partial class NewBackupViewModel : ObservableObject
                     return false;
                 }
             }
+            else if (IsDatabase)
+            {
+                if (DbEngine == DatabaseEngine.Sqlite)
+                {
+                    if (string.IsNullOrWhiteSpace(DbSqliteFilePath))
+                    {
+                        SetValidationError("Select a SQLite database file (.db / .sqlite).");
+                        return false;
+                    }
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(DbHost))
+                    {
+                        SetValidationError("Enter a database host (e.g. localhost or db.example.com).");
+                        return false;
+                    }
+                    if (!DbAllDatabases && string.IsNullOrWhiteSpace(DbName))
+                    {
+                        SetValidationError("Enter a database name or enable 'All databases'.");
+                        return false;
+                    }
+                }
+            }
         }
         else if (CurrentStep == 3)
         {
@@ -602,6 +683,60 @@ public partial class NewBackupViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void BrowseSqliteFile()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Select SQLite database file",
+            Filter = "SQLite Databases (*.db;*.sqlite;*.sqlite3)|*.db;*.sqlite;*.sqlite3|All files (*.*)|*.*"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            DbSqliteFilePath = dialog.FileName;
+            if (string.IsNullOrWhiteSpace(JobName))
+                JobName = Path.GetFileNameWithoutExtension(dialog.FileName);
+        }
+    }
+
+    [RelayCommand]
+    public async Task TestDatabaseConnectionAsync()
+    {
+        IsTestingConnection = true;
+        DbConnectionStatus = "Testing connection and CLI tool...";
+        try
+        {
+            var crypto = new CredentialProtector();
+            var dbService = new DatabaseBackupService(crypto);
+            var src = BuildDatabaseSource(crypto);
+            var res = await dbService.TestConnectionAsync(src, CancellationToken.None);
+            DbConnectionStatus = res.IsSuccess ? res.Value : $"Check failed: {res.Error}";
+        }
+        catch (Exception ex)
+        {
+            DbConnectionStatus = $"Check failed: {ex.Message}";
+        }
+        finally
+        {
+            IsTestingConnection = false;
+        }
+    }
+
+    private DatabaseSource BuildDatabaseSource(CredentialProtector crypto) => new()
+    {
+        Engine = DbEngine,
+        Host = string.IsNullOrWhiteSpace(DbHost) ? "localhost" : DbHost.Trim(),
+        Port = int.TryParse(DbPort, out var p) && p > 0 ? p : null,
+        Username = string.IsNullOrWhiteSpace(DbUsername) ? null : DbUsername.Trim(),
+        PasswordSealed = string.IsNullOrEmpty(DbPassword) ? null : crypto.Seal(DbPassword),
+        DatabaseName = string.IsNullOrWhiteSpace(DbName) ? null : DbName.Trim(),
+        AllDatabases = DbAllDatabases,
+        SqliteFilePath = string.IsNullOrWhiteSpace(DbSqliteFilePath) ? null : DbSqliteFilePath.Trim(),
+        ToolPath = string.IsNullOrWhiteSpace(DbToolPath) ? null : DbToolPath.Trim(),
+        UseSsl = DbUseSsl,
+        CompressOutput = DbCompressOutput
+    };
+
+    [RelayCommand]
     public void Cancel()
     {
         DialogResult = false;
@@ -644,6 +779,21 @@ public partial class NewBackupViewModel : ObservableObject
             if (string.IsNullOrWhiteSpace(SqlServer))
             {
                 SetValidationError(@"Enter a SQL Server instance name, like localhost or SRV-DB01\SQL2022.");
+                CurrentStep = 1;
+                return;
+            }
+        }
+        else if (IsDatabase)
+        {
+            if (DbEngine == DatabaseEngine.Sqlite && string.IsNullOrWhiteSpace(DbSqliteFilePath))
+            {
+                SetValidationError("Select a SQLite database file.");
+                CurrentStep = 1;
+                return;
+            }
+            if (DbEngine != DatabaseEngine.Sqlite && (string.IsNullOrWhiteSpace(DbHost) || (!DbAllDatabases && string.IsNullOrWhiteSpace(DbName))))
+            {
+                SetValidationError("Enter a database host and database name (or enable 'All databases').");
                 CurrentStep = 1;
                 return;
             }
@@ -761,6 +911,10 @@ public partial class NewBackupViewModel : ObservableObject
                 DirectToUrl = SqlDirectToUrl
             };
         }
+        else if (IsDatabase)
+        {
+            job.Database = BuildDatabaseSource(crypto);
+        }
 
         try
         {
@@ -867,6 +1021,19 @@ public partial class NewBackupViewModel : ObservableObject
             SqlVerify = job.Sql.Verify;
             SqlRunCheckDb = job.Sql.RunCheckDb;
             SqlDirectToUrl = job.Sql.DirectToUrl;
+        }
+        if (job.Database != null)
+        {
+            DbEngine = job.Database.Engine;
+            DbHost = job.Database.Host;
+            DbPort = job.Database.Port?.ToString() ?? "";
+            DbUsername = job.Database.Username ?? "";
+            DbName = job.Database.DatabaseName ?? "";
+            DbAllDatabases = job.Database.AllDatabases;
+            DbSqliteFilePath = job.Database.SqliteFilePath ?? "";
+            DbToolPath = job.Database.ToolPath ?? "";
+            DbUseSsl = job.Database.UseSsl;
+            DbCompressOutput = job.Database.CompressOutput;
         }
 
         NotifyKindProps();

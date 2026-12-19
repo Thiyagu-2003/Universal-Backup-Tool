@@ -164,13 +164,19 @@ public class BackupJob
     public WindowsRunAsCredentials? RunAsUser { get; set; }
 
     [JsonPropertyName("kind")]
-    public string Kind { get; set; } = "folder"; // "folder" | "sqlserver"
+    public string Kind { get; set; } = "folder"; // "folder" | "sqlserver" | "database"
 
     [JsonPropertyName("sql")]
     public SqlServerSource? Sql { get; set; }
 
+    [JsonPropertyName("database")]
+    public DatabaseSource? Database { get; set; }
+
     [JsonIgnore]
     public bool IsSqlServer => Kind.Equals("sqlserver", StringComparison.OrdinalIgnoreCase);
+
+    [JsonIgnore]
+    public bool IsDatabase => Kind.Equals("database", StringComparison.OrdinalIgnoreCase);
 
     [JsonPropertyName("last_run_time")]
     public DateTime? LastRunTime { get; set; }

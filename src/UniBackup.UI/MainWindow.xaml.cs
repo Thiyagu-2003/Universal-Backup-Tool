@@ -8,6 +8,7 @@ using UniBackup.Core.Interfaces;
 using UniBackup.Engine.Pipeline;
 using UniBackup.Engine.Services;
 using UniBackup.Infrastructure.Compression;
+using UniBackup.Infrastructure.Databases;
 using UniBackup.Infrastructure.Notifications;
 using UniBackup.Infrastructure.Security;
 using UniBackup.Infrastructure.Sql;
@@ -58,7 +59,8 @@ public partial class MainWindow : Window
         _iisService = new IisSiteDiscoveryService();
 
         var sqlBackup = new SqlServerBackupService(crypto);
-        var pipeline = new BackupPipeline(archiveService, storageProviders, emailService, webhookService, _configService, sqlBackup);
+        var dbBackup = new DatabaseBackupService(crypto);
+        var pipeline = new BackupPipeline(archiveService, storageProviders, emailService, webhookService, _configService, sqlBackup, dbBackup);
         var batchRunner = new BatchBackupRunner(pipeline, _configService, emailService);
         var recoveryService = new RecoveryService(storageProviders, archiveService);
         var diagnostics = new ServerDiagnosticsService(storageProviders, emailService, _iisService, _configService);

@@ -3,8 +3,10 @@ using UniBackup.Core.Common;
 using UniBackup.Core.Interfaces;
 using UniBackup.Core.Models;
 using UniBackup.Engine.Services;
+using UniBackup.Infrastructure.Databases;
 using UniBackup.Infrastructure.Logging;
 using UniBackup.Infrastructure.Notifications;
+using UniBackup.Infrastructure.Security;
 using UniBackup.Infrastructure.Sql;
 using Polly;
 using Polly.Retry;
@@ -20,6 +22,7 @@ public partial class BackupPipeline
     private readonly WebhookNotificationService _webhookService;
     private readonly ConfigurationService _configService;
     private readonly SqlServerBackupService _sql;
+    private readonly DatabaseBackupService _database;
     private readonly ScriptExecutionService _scriptService;
 
     public BackupPipeline(
@@ -28,7 +31,8 @@ public partial class BackupPipeline
         INotificationService notificationService,
         WebhookNotificationService webhookService,
         ConfigurationService configService,
-        SqlServerBackupService sqlService)
+        SqlServerBackupService sqlService,
+        DatabaseBackupService? databaseService = null)
     {
         _archiveService = archiveService;
         _storageProviders = storageProviders;
@@ -36,6 +40,7 @@ public partial class BackupPipeline
         _webhookService = webhookService;
         _configService = configService;
         _sql = sqlService;
+        _database = databaseService ?? new DatabaseBackupService(new CredentialProtector());
         _scriptService = new ScriptExecutionService(_sql);
     }
 
@@ -143,6 +148,12 @@ public partial class BackupPipeline
             if (job.IsSqlServer)
             {
                 await RunSqlJobAsync(config, job, sqlType, history, (phase, pct, msg) => Report(phase, pct, msg), ct);
+                return history; // finally{} finalises
+            }
+
+            if (job.IsDatabase)
+            {
+                await RunDatabaseJobAsync(config, job, history, (phase, pct, msg) => Report(phase, pct, msg), ct);
                 return history; // finally{} finalises
             }
 
