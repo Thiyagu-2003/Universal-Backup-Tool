@@ -546,7 +546,7 @@ public sealed partial class LogsViewModel : ObservableObject
 
     // Left Panel & Details Panel Layout States
     [ObservableProperty]
-    private bool _isFilterPanelCollapsed;
+    private bool _isFilterPanelCollapsed = true;
 
     [ObservableProperty]
     private bool _isDetailsOpen;

@@ -44,13 +44,13 @@ public class BackupSettings
 public class AwsSettings
 {
     [JsonPropertyName("enabled")]
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
 
     [JsonPropertyName("bucket_name")]
-    public string BucketName { get; set; } = "iis-backup-2026";
+    public string BucketName { get; set; } = "";
 
     [JsonPropertyName("region")]
-    public string Region { get; set; } = "ap-south-1";
+    public string Region { get; set; } = "us-east-1";
 
     [JsonPropertyName("s3_prefix")]
     public string S3Prefix { get; set; } = "";
@@ -89,7 +89,7 @@ public class AzureBlobSettings
     public string ConnectionString { get; set; } = "";
 
     [JsonPropertyName("container_name")]
-    public string ContainerName { get; set; } = "unibackup";
+    public string ContainerName { get; set; } = "";
 
     [JsonPropertyName("access_tier")]
     public string AccessTier { get; set; } = "Hot";
