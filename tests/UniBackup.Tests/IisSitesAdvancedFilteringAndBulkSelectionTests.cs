@@ -68,7 +68,7 @@ public class IisSitesAdvancedFilteringAndBulkSelectionTests
                 Name = "Portal App",
                 State = "Started",
                 Path = @"C:\inetpub\wwwroot\portal",
-                Bindings = ["http://*:80", "https://portal.uniprotech.com:443"],
+                Bindings = ["http://*:80", "https://portal.example.com:443"],
                 Pool = "PortalAppPool",
                 Available = true,
                 SizeBytes = 1024 * 1024 * 100,
@@ -80,7 +80,7 @@ public class IisSitesAdvancedFilteringAndBulkSelectionTests
                 Name = "API Gateway",
                 State = "Started",
                 Path = @"D:\Websites\ApiGateway",
-                Bindings = ["https://api.uniprotech.com:8443"],
+                Bindings = ["https://api.example.com:8443"],
                 Pool = "GatewayPool",
                 Available = false, // Running in IIS metadata, but folder missing -> UNAVAILABLE!
                 Reason = "Physical path not found on this server",
@@ -281,10 +281,10 @@ public class IisSitesAdvancedFilteringAndBulkSelectionTests
     [Theory]
     [InlineData("Portal", 1)]                   // Name
     [InlineData("inetpub", 1)]                  // Path
-    [InlineData("portal.uniprotech.com", 1)]    // Binding
+    [InlineData("portal.example.com", 1)]       // Binding
     [InlineData("8443", 1)]                     // Port
     [InlineData("CrmPool", 1)]                  // Application pool
-    [InlineData("uniprotech", 2)]               // Partial binding across multiple sites
+    [InlineData("example.com", 2)]              // Partial binding across multiple sites
     [InlineData("Websites", 2)]                 // Partial path across multiple sites
     [InlineData("nonexistent_site", 0)]         // No match
     public void Search_MatchesAcrossAllSupportedFields(string query, int expectedCount)

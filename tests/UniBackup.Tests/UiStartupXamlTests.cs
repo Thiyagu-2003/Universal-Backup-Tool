@@ -754,9 +754,9 @@ public class UiStartupXamlTests
 
             // Test Notifications features (Receiver, Send on failure, Send on success, Eye toggle, No username)
             vm.SelectSettingsTab("Notifications");
-            vm.EmailRecipientsText = "alerts@uniprotech.net, backup-team@uniprotech.net";
-            Assert.Contains("alerts@uniprotech.net", vm.Config.Email.ToAddresses);
-            Assert.Contains("backup-team@uniprotech.net", vm.Config.Email.ToAddresses);
+            vm.EmailRecipientsText = "alerts@example.com, backup-team@example.com";
+            Assert.Contains("alerts@example.com", vm.Config.Email.ToAddresses);
+            Assert.Contains("backup-team@example.com", vm.Config.Email.ToAddresses);
 
             vm.SetNotificationRule("both");
             Assert.True(vm.Config.Email.NotifyOnFailure);

@@ -184,12 +184,12 @@ public class SettingsRedesignTests : IDisposable
         var config = new AppConfig();
         var vm = new SettingsViewModel(config, _configService);
 
-        vm.EmailToAddressesText = "admin@uniprotech.net, alerts@uniprotech.net; devops@uniprotech.net";
+        vm.EmailToAddressesText = "admin@example.com, alerts@example.com; devops@example.com";
 
         Assert.Equal(3, config.Email.ToAddresses.Count);
-        Assert.Contains("admin@uniprotech.net", config.Email.ToAddresses);
-        Assert.Contains("alerts@uniprotech.net", config.Email.ToAddresses);
-        Assert.Contains("devops@uniprotech.net", config.Email.ToAddresses);
+        Assert.Contains("admin@example.com", config.Email.ToAddresses);
+        Assert.Contains("alerts@example.com", config.Email.ToAddresses);
+        Assert.Contains("devops@example.com", config.Email.ToAddresses);
     }
 
     [Fact]

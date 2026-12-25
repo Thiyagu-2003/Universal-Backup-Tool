@@ -237,7 +237,7 @@ public class IisCatalog
                 Name = "Customer Portal API",
                 State = "Started",
                 Path = @"D:\Websites\CustomerPortal",
-                Bindings = ["https://portal.uniprotech.com:443"],
+                Bindings = ["https://portal.example.com:443"],
                 Pool = "PortalAppPool",
                 Runtime = "No managed code Integrated",
                 AppCount = 2,

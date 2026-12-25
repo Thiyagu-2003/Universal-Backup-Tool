@@ -257,7 +257,7 @@ public class GDriveSettings
     public bool Enabled { get; set; } = false;
 
     [JsonPropertyName("account_label")]
-    public string AccountLabel { get; set; } = "UNIPROCLOUDBACKUP";
+    public string AccountLabel { get; set; } = "";
 
     [JsonPropertyName("target_folder")]
     public string TargetFolder { get; set; } = "/Backups";
@@ -269,13 +269,13 @@ public class GDriveSettings
 public class EmailSettings
 {
     [JsonPropertyName("enabled")]
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
 
     [JsonPropertyName("mode")]
     public string Mode { get; set; } = "custom"; // "custom", "gmail", "m365"
 
     [JsonPropertyName("smtp_host")]
-    public string SmtpHost { get; set; } = "smtp.uniprotech.net";
+    public string SmtpHost { get; set; } = "";
 
     [JsonPropertyName("smtp_port")]
     public int SmtpPort { get; set; } = 587;
@@ -284,16 +284,16 @@ public class EmailSettings
     public bool UseTls { get; set; } = true;
 
     [JsonPropertyName("from_address")]
-    public string FromAddress { get; set; } = "thiyagu@uniprotech.net";
+    public string FromAddress { get; set; } = "";
 
     [JsonPropertyName("username")]
-    public string Username { get; set; } = "thiyagu@uniprotech.net";
+    public string Username { get; set; } = "";
 
     [JsonPropertyName("password")]
     public string Password { get; set; } = "";
 
     [JsonPropertyName("to_addresses")]
-    public List<string> ToAddresses { get; set; } = ["thiyagu@uniprotech.net"];
+    public List<string> ToAddresses { get; set; } = [];
 
     [JsonPropertyName("m365_client_id")]
     public string M365ClientId { get; set; } = "";

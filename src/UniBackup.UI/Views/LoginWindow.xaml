@@ -144,7 +144,7 @@
                     </StackPanel>
 
                     <!-- Footer Tag -->
-                    <TextBlock Grid.Row="2" Text="UNIPRO TECH SOLUTIONS · ENTERPRISE" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                    <TextBlock Grid.Row="2" Text="UNIBACKUP PRO · ENTERPRISE" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
                 </Grid>
             </Border>
 
@@ -260,7 +260,7 @@
                     <TextBlock Grid.Row="2" HorizontalAlignment="Center" FontSize="11" Foreground="{StaticResource TextMutedBrush}">
                         <Run Text="UniBackup"/>
                         <Run Text=" · "/>
-                        <Run Text="Uniprotech"/>
+                        <Run Text="Enterprise Edition"/>
                         <Run Text=" · "/>
                         <Run Text="v2.0"/>
                     </TextBlock>

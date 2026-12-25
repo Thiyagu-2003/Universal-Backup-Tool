@@ -1655,7 +1655,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void ReauthenticateGoogleDrive()
     {
-        NotificationHub.ShowSuccess("Google Drive sign-in active: UNIPROCLOUDBACKUP (headless ready). Copy gdrive_credentials.json to other servers to reuse.", "Google Drive Connected");
+        NotificationHub.ShowSuccess("Google Drive sign-in active (headless ready). Copy gdrive_credentials.json to other servers to reuse.", "Google Drive Connected");
     }
 
     [RelayCommand]
