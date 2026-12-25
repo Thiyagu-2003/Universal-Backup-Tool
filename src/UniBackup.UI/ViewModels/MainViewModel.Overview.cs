@@ -108,7 +108,7 @@ public partial class MainViewModel
     private int _successfulUploadsCount;
 
     [ObservableProperty]
-    private string _cloudDestinationStatus = "2 active destinations";
+    private string _cloudDestinationStatus = "No destinations configured";
 
     [ObservableProperty]
     private string _attentionSummaryBreakdown = "0 failed · 0 partial · 0 stale";

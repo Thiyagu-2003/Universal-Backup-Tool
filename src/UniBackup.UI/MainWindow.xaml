@@ -182,8 +182,8 @@
                                     <TextBlock Grid.Column="2" Text="Backup Jobs" FontWeight="Medium" FontSize="{StaticResource FontSizeNavLabel}" Foreground="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center"/>
 
                                     <!-- Failing job count coral pill on right (§3.3) -->
-                                    <Border Grid.Column="3" Visibility="{Binding HasStaleJobs, Converter={StaticResource BoolToVis}}" Style="{StaticResource BadgePill}" Background="{DynamicResource BrushCoral}" Height="18" Padding="6,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding StaleJobsCount}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF"/>
+                                    <Border Grid.Column="3" Visibility="{Binding HasStaleJobs, Converter={StaticResource BoolToVis}}" Style="{StaticResource BadgePill}" Background="{DynamicResource BrushCoral}" MinHeight="20" Padding="7,1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding StaleJobsCount}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                     </Border>
                                 </Grid>
                             </RadioButton>

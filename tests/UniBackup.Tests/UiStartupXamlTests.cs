@@ -244,6 +244,7 @@ public class UiStartupXamlTests
             Assert.True(vm.IsStep2);
             vm.SetStepCommand.Execute("3");
             Assert.True(vm.IsStep3);
+            vm.EnableLocal = true;
             vm.SetStepCommand.Execute("4");
             Assert.True(vm.IsStep4);
 
@@ -422,7 +423,7 @@ public class UiStartupXamlTests
             rootVisual.Arrange(new Rect(0, 0, 920, 560));
             rootVisual.UpdateLayout();
 
-            var scratchDir = @"C:\Users\Administrator\.gemini\antigravity\brain\130ca6a4-71b0-4443-b2a2-5ffff00e8463\scratch";
+            var scratchDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "scratch");
             if (!System.IO.Directory.Exists(scratchDir))
             {
                 System.IO.Directory.CreateDirectory(scratchDir);
@@ -588,7 +589,7 @@ public class UiStartupXamlTests
             var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(1240, 840, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
             rtb.Render(rootVisual);
 
-            var scratchDir = @"C:\Users\Administrator\.gemini\antigravity\brain\130ca6a4-71b0-4443-b2a2-5ffff00e8463\scratch";
+            var scratchDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "scratch");
             var outPath = System.IO.Path.Combine(scratchDir, "mainwindow_logs_toast.png");
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
@@ -660,7 +661,7 @@ public class UiStartupXamlTests
             var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(1240, 880, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
             rtb.Render(rootVisual);
 
-            var scratchDir = @"C:\Users\Administrator\.gemini\antigravity\brain\130ca6a4-71b0-4443-b2a2-5ffff00e8463\scratch";
+            var scratchDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "scratch");
             var outPath = System.IO.Path.Combine(scratchDir, "settings_service_and_timings.png");
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
@@ -724,7 +725,8 @@ public class UiStartupXamlTests
             var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(1240, 880, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
             rtb.Render(rootVisual);
 
-            var artifactDir = @"C:\Users\Administrator\.gemini\antigravity\brain\130ca6a4-71b0-4443-b2a2-5ffff00e8463";
+            var artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "artifacts");
+            System.IO.Directory.CreateDirectory(artifactDir);
             var outReport = System.IO.Path.Combine(artifactDir, "settings_diagnostics_and_submenu.png");
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
@@ -955,7 +957,7 @@ public class UiStartupXamlTests
             rootVisual.Arrange(new Rect(0, 0, 1280, 840));
             rootVisual.UpdateLayout();
 
-            var artifactDir = @"C:\Users\Administrator\.gemini\antigravity\brain\4d66f748-fd0c-4eec-8519-6b7612c4ecd7";
+            var artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "artifacts");
             if (!System.IO.Directory.Exists(artifactDir))
             {
                 System.IO.Directory.CreateDirectory(artifactDir);
@@ -1102,7 +1104,7 @@ public class UiStartupXamlTests
             rootVisual.Arrange(new Rect(0, 0, 1280, 840));
             rootVisual.UpdateLayout();
 
-            var artifactDir = @"C:\Users\Administrator\.gemini\antigravity\brain\4d66f748-fd0c-4eec-8519-6b7612c4ecd7";
+            var artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "artifacts");
             if (!System.IO.Directory.Exists(artifactDir))
             {
                 System.IO.Directory.CreateDirectory(artifactDir);
@@ -1160,7 +1162,7 @@ public class UiStartupXamlTests
                 app.InitializeComponent();
             }
 
-            var artifactDir = @"C:\Users\Administrator\.gemini\antigravity\brain\4d66f748-fd0c-4eec-8519-6b7612c4ecd7";
+            var artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "artifacts");
             if (!System.IO.Directory.Exists(artifactDir))
             {
                 artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "Screenshots");
@@ -1225,7 +1227,7 @@ public class UiStartupXamlTests
                 app.InitializeComponent();
             }
 
-            var artifactDir = @"C:\Users\Administrator\.gemini\antigravity\brain\4d66f748-fd0c-4eec-8519-6b7612c4ecd7";
+            var artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "artifacts");
             if (!System.IO.Directory.Exists(artifactDir))
             {
                 artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "Screenshots");
@@ -1286,7 +1288,7 @@ public class UiStartupXamlTests
                 app.InitializeComponent();
             }
 
-            var artifactDir = @"C:\Users\Administrator\.gemini\antigravity\brain\4d66f748-fd0c-4eec-8519-6b7612c4ecd7";
+            var artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "artifacts");
             if (!System.IO.Directory.Exists(artifactDir))
             {
                 artifactDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UniBackupTests", "Screenshots");

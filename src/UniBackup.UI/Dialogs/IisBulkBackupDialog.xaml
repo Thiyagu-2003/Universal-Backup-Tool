@@ -115,28 +115,28 @@
                             <TextBlock Text="{Binding CurrentOperationMessage}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource BrushInk}" Margin="0,0,0,10"/>
                             <StackPanel Orientation="Horizontal">
                                 <!-- Succeeded Badge -->
-                                <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushJadeSoft}" Margin="0,0,12,0" Padding="14,6">
-                                    <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushJadeSoft}" Margin="0,0,12,0" Padding="14,4">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path Data="{StaticResource IconCheck}" Fill="{DynamicResource BrushJade}" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                        <TextBlock Text="{Binding SuccessCount, StringFormat='{}{0} Succeeded'}" FontWeight="SemiBold" Foreground="{DynamicResource BrushJade}"/>
+                                        <TextBlock Text="{Binding SuccessCount, StringFormat='{}{0} Succeeded'}" FontWeight="SemiBold" Foreground="{DynamicResource BrushJade}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- Skipped Badge -->
-                                <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushSaffronSoft}" Margin="0,0,12,0" Padding="14,6"
+                                <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushSaffronSoft}" Margin="0,0,12,0" Padding="14,4"
                                         Visibility="{Binding HasSkippedSites, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel Orientation="Horizontal">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path Data="{StaticResource IconWarningCircle}" Fill="{DynamicResource BrushSaffron}" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                        <TextBlock Text="{Binding SkippedCount, StringFormat='{}{0} Skipped'}" FontWeight="SemiBold" Foreground="{DynamicResource BrushSaffron}"/>
+                                        <TextBlock Text="{Binding SkippedCount, StringFormat='{}{0} Skipped'}" FontWeight="SemiBold" Foreground="{DynamicResource BrushSaffron}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- Failed Badge -->
-                                <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushCoralSoft}" Padding="14,6"
+                                <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushCoralSoft}" Padding="14,4"
                                         Visibility="{Binding HasFailedSites, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel Orientation="Horizontal">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path Data="{StaticResource IconClose}" Fill="{DynamicResource BrushCoral}" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                        <TextBlock Text="{Binding FailedCount, StringFormat='{}{0} Failed'}" FontWeight="SemiBold" Foreground="{DynamicResource BrushCoral}"/>
+                                        <TextBlock Text="{Binding FailedCount, StringFormat='{}{0} Failed'}" FontWeight="SemiBold" Foreground="{DynamicResource BrushCoral}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
