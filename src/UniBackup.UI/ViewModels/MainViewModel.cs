@@ -174,7 +174,7 @@ public partial class MainViewModel : ObservableObject
 
     public string SuccessPercentageDisplay => TotalRunsCount > 0
         ? $"{(double)SuccessfulRunsCount / TotalRunsCount * 100:F0}%"
-        : "100%";
+        : "0%";
 
     // Progress Overlay
     [ObservableProperty]

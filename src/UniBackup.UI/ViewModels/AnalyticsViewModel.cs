@@ -524,8 +524,8 @@ public partial class AnalyticsViewModel : ObservableObject
         }
         else
         {
-            SuccessRate = 100.0;
-            SuccessRateDisplay = "100%";
+            SuccessRate = 0.0;
+            SuccessRateDisplay = "0%";
             FailureRate = 0.0;
             FailureRateDisplay = "0%";
         }

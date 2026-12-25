@@ -99,7 +99,7 @@ public partial class MainViewModel
     public int DisabledJobsCount => Math.Max(0, TotalJobsCount - EnabledJobsCount);
 
     [ObservableProperty]
-    private string _successRateDeltaDisplay = "Stable vs prev period";
+    private string _successRateDeltaDisplay = "No runs yet";
 
     [ObservableProperty]
     private bool _isSuccessRateDeltaPositive = true;
@@ -396,7 +396,7 @@ public partial class MainViewModel
         else
         {
             IsSuccessRateDeltaPositive = true;
-            SuccessRateDeltaDisplay = activeRuns.Count > 0 ? "First tracked period" : "Stable vs prev period";
+            SuccessRateDeltaDisplay = activeRuns.Count > 0 ? "First tracked period" : "No runs yet";
         }
 
         // Uploads count
