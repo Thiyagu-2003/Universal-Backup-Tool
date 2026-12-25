@@ -555,6 +555,84 @@
                             </Grid>
                         </StackPanel>
                     </Border>
+
+                    <!-- Optional Per-Job Destination Path Overrides -->
+                    <Border Style="{StaticResource Card}" Padding="24" Margin="0,0,0,20">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Destination paths" FontWeight="SemiBold" FontSize="{StaticResource FontSizeH2}" Foreground="{DynamicResource BrushInk}"/>
+                                    <TextBlock Text="Leave off to use global paths from Settings → Cloud Credentials, or override per destination for this job."
+                                               FontSize="{StaticResource FontSizeHelp}" Foreground="{DynamicResource BrushInkMuted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Content="Override global paths" IsChecked="{Binding UseCustomDestinationPaths}" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding UseCustomDestinationPaths, Converter={StaticResource BoolToVis}}" Margin="0,18,0,0">
+                                <!-- S3 -->
+                                <StackPanel Visibility="{Binding EnableS3, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="Amazon S3 custom prefix (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomS3Prefix, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. backups/finance" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- Google Drive -->
+                                <StackPanel Visibility="{Binding EnableGDrive, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="Google Drive custom folder (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomGDriveFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. /Backups/Finance" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- Local / UNC -->
+                                <StackPanel Visibility="{Binding EnableLocal, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="Local / UNC custom folder (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <Grid Margin="0,4,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{Binding CustomLocalPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. D:\ProjectBackups"/>
+                                        <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseLocalDestinationCommand}" Style="{StaticResource BtnQuiet}" Height="36" Padding="14,0" Margin="8,0,0,0"/>
+                                    </Grid>
+                                </StackPanel>
+                                <!-- Azure -->
+                                <StackPanel Visibility="{Binding EnableAzure, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="Azure Blob custom prefix (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomAzurePrefix, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. backups/project-a" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- SFTP -->
+                                <StackPanel Visibility="{Binding EnableSftp, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="SFTP custom remote folder (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomSftpFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. /backups/app" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- FTP -->
+                                <StackPanel Visibility="{Binding EnableFtp, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="FTP / FTPS custom remote folder (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomFtpFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. /backups/app" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- WebDAV -->
+                                <StackPanel Visibility="{Binding EnableWebDav, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="WebDAV custom remote folder (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomWebDavFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. /backups/app" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- Dropbox -->
+                                <StackPanel Visibility="{Binding EnableDropbox, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="Dropbox custom folder (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomDropboxFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. /UniBackup/App" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- OneDrive -->
+                                <StackPanel Visibility="{Binding EnableOneDrive, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="OneDrive custom folder (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomOneDriveFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. /Backups/App" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <!-- Box -->
+                                <StackPanel Visibility="{Binding EnableBox, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="Box custom folder ID (leave blank for global)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                    <TextBox Text="{Binding CustomBoxFolderId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="e.g. 0" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- ================= STEP 4: OPTIONS ================= -->

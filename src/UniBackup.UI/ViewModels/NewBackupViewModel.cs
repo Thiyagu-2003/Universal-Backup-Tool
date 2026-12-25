@@ -236,7 +236,7 @@ public partial class NewBackupViewModel : ObservableObject
 
     // Destinations
     [ObservableProperty]
-    private bool _enableS3 = true;
+    private bool _enableS3 = false;
 
     [ObservableProperty]
     private bool _enableGDrive = false;
@@ -267,6 +267,77 @@ public partial class NewBackupViewModel : ObservableObject
 
     [ObservableProperty]
     private string _cloudFolder = "";
+
+    [ObservableProperty]
+    private bool _useCustomDestinationPaths = false;
+
+    [ObservableProperty]
+    private string _customS3Prefix = "";
+
+    [ObservableProperty]
+    private string _customGDriveFolder = "";
+
+    [ObservableProperty]
+    private string _customLocalPath = "";
+
+    [ObservableProperty]
+    private string _customAzurePrefix = "";
+
+    [ObservableProperty]
+    private string _customSftpFolder = "";
+
+    [ObservableProperty]
+    private string _customFtpFolder = "";
+
+    [ObservableProperty]
+    private string _customWebDavFolder = "";
+
+    [ObservableProperty]
+    private string _customDropboxFolder = "";
+
+    [ObservableProperty]
+    private string _customOneDriveFolder = "";
+
+    [ObservableProperty]
+    private string _customBoxFolderId = "";
+
+    [RelayCommand]
+    public void BrowseLocalDestination()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Select custom Local / UNC destination folder for this job"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            CustomLocalPath = dialog.FolderName;
+        }
+    }
+
+    private Dictionary<string, string>? BuildDestinationPaths()
+    {
+        if (!UseCustomDestinationPaths) return null;
+
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void AddIfSet(string key, string value)
+        {
+            var trimmed = value?.Trim();
+            if (!string.IsNullOrWhiteSpace(trimmed)) map[key] = trimmed;
+        }
+
+        if (EnableS3) AddIfSet("s3", CustomS3Prefix);
+        if (EnableGDrive) AddIfSet("gdrive", CustomGDriveFolder);
+        if (EnableLocal) AddIfSet("local", CustomLocalPath);
+        if (EnableAzure) AddIfSet("azure", CustomAzurePrefix);
+        if (EnableSftp) AddIfSet("sftp", CustomSftpFolder);
+        if (EnableFtp) AddIfSet("ftp", CustomFtpFolder);
+        if (EnableWebDav) AddIfSet("webdav", CustomWebDavFolder);
+        if (EnableDropbox) AddIfSet("dropbox", CustomDropboxFolder);
+        if (EnableOneDrive) AddIfSet("onedrive", CustomOneDriveFolder);
+        if (EnableBox) AddIfSet("box", CustomBoxFolderId);
+
+        return map.Count > 0 ? map : null;
+    }
 
     [ObservableProperty]
     private bool _useVss = true;
@@ -882,6 +953,7 @@ public partial class NewBackupViewModel : ObservableObject
             Subfolder = IsFolder && !string.IsNullOrWhiteSpace(Subfolder) ? Subfolder : null,
             Destinations = destinations,
             CloudFolder = string.IsNullOrWhiteSpace(CloudFolder) ? null : CloudFolder,
+            DestinationPaths = BuildDestinationPaths(),
             UseVss = UseVss,
             IncludeInRunAll = IncludeInRunAll,
             Enabled = true,
@@ -965,6 +1037,20 @@ public partial class NewBackupViewModel : ObservableObject
         SourceFolder = job.SourceFolder;
         Subfolder = job.Subfolder ?? "";
         CloudFolder = job.CloudFolder ?? "";
+        var dp = job.DestinationPaths;
+        string GetPath(string key) =>
+            dp?.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value ?? "";
+        CustomS3Prefix = GetPath("s3");
+        CustomGDriveFolder = GetPath("gdrive");
+        CustomLocalPath = GetPath("local");
+        CustomAzurePrefix = GetPath("azure");
+        CustomSftpFolder = GetPath("sftp");
+        CustomFtpFolder = GetPath("ftp");
+        CustomWebDavFolder = GetPath("webdav");
+        CustomDropboxFolder = GetPath("dropbox");
+        CustomOneDriveFolder = GetPath("onedrive");
+        CustomBoxFolderId = GetPath("box");
+        UseCustomDestinationPaths = dp != null && dp.Values.Any(v => !string.IsNullOrWhiteSpace(v));
         UseVss = job.UseVss;
         IncludeInRunAll = job.IncludeInRunAll;
 

@@ -3,12 +3,29 @@ using UniBackup.Core.Models;
 namespace UniBackup.Core.Common;
 
 /// The single place a destination's base folder is resolved. Never empty, no trailing '/'.
+/// Precedence: per-job per-provider override -> legacy job.CloudFolder -> global config -> server default.
 public static class DestinationFolders
 {
     public static string Resolve(string provider, AppConfig config, BackupJob job)
     {
-        if (!string.IsNullOrWhiteSpace(job.CloudFolder)) return job.CloudFolder.TrimEnd('/');
+        if (job.DestinationPaths != null)
+        {
+            var matchKey = job.DestinationPaths.Keys
+                .FirstOrDefault(k => string.Equals(k, provider, StringComparison.OrdinalIgnoreCase));
+            if (matchKey != null && !string.IsNullOrWhiteSpace(job.DestinationPaths[matchKey]))
+            {
+                return job.DestinationPaths[matchKey].TrimEnd('\\', '/');
+            }
+        }
 
+        if (!string.IsNullOrWhiteSpace(job.CloudFolder))
+            return job.CloudFolder.TrimEnd('\\', '/');
+
+        return ResolveGlobalDefault(provider, config);
+    }
+
+    public static string ResolveGlobalDefault(string provider, AppConfig config)
+    {
         var isS3 = provider.Equals("s3", StringComparison.OrdinalIgnoreCase);
         if (provider.Equals("azure", StringComparison.OrdinalIgnoreCase)) return "backups";
         if (provider.Equals("local", StringComparison.OrdinalIgnoreCase))

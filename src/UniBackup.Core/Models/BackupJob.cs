@@ -113,10 +113,13 @@ public class BackupJob
     public string? Subfolder { get; set; }
 
     [JsonPropertyName("destinations")]
-    public List<string> Destinations { get; set; } = ["s3"]; // "s3", "gdrive", "azure", "local"
+    public List<string> Destinations { get; set; } = []; // "s3", "gdrive", "azure", "local"
 
     [JsonPropertyName("cloud_folder")]
-    public string? CloudFolder { get; set; } // If blank, uses server IP default
+    public string? CloudFolder { get; set; } // Legacy shared override; blank uses global default
+
+    [JsonPropertyName("destination_paths")]
+    public Dictionary<string, string>? DestinationPaths { get; set; } // Optional per-provider overrides (e.g. "local" -> "D:\ProjectB")
 
     [JsonPropertyName("schedule")]
     public JobSchedule Schedule { get; set; } = new();
