@@ -20,10 +20,79 @@ public class GoogleDriveStorageProvider : IStorageProvider
 
     public bool IsEnabled(AppConfig config) => config.GDrive.Enabled;
 
-    private async Task<UserCredential?> GetUserCredentialAsync(CancellationToken ct)
+    private static string GetTokenStoreDirectory() =>
+        Path.Combine(AppPaths.ResolveDataDirectory(), "gdrive_token_store");
+
+    public static string GetCredentialsFilePath() =>
+        Path.Combine(AppPaths.ResolveDataDirectory(), CredentialsFileName);
+
+    public static void SaveClientSecretsToFile(string clientId, string clientSecret)
     {
         var dataDir = AppPaths.ResolveDataDirectory();
-        var credPath = Path.Combine(dataDir, CredentialsFileName);
+        Directory.CreateDirectory(dataDir);
+
+        var payload = new
+        {
+            installed = new
+            {
+                client_id = clientId.Trim(),
+                client_secret = clientSecret.Trim(),
+                auth_uri = "https://accounts.google.com/o/oauth2/auth",
+                token_uri = "https://oauth2.googleapis.com/token",
+                redirect_uris = new[] { "http://localhost" }
+            }
+        };
+
+        var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(GetCredentialsFilePath(), json);
+    }
+
+    public static Result ImportCredentialsJsonFile(string sourcePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+                return Result.Failure("Selected credentials JSON file does not exist.");
+
+            using var stream = File.OpenRead(sourcePath);
+            var loaded = GoogleClientSecrets.FromStream(stream).Secrets;
+            if (string.IsNullOrWhiteSpace(loaded.ClientId) || string.IsNullOrWhiteSpace(loaded.ClientSecret))
+                return Result.Failure("The JSON file does not contain a valid Google OAuth Client ID and Client Secret.");
+
+            var destPath = GetCredentialsFilePath();
+            Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+            File.Copy(sourcePath, destPath, overwrite: true);
+            return Result.Success();
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure($"Invalid Google OAuth credentials JSON: {ex.Message}");
+        }
+    }
+
+    public static void SignOut()
+    {
+        var tokenDir = GetTokenStoreDirectory();
+        if (Directory.Exists(tokenDir))
+        {
+            try { Directory.Delete(tokenDir, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
+    private static ClientSecrets? ResolveClientSecrets(AppConfig? config)
+    {
+        if (config?.GDrive is { } gd &&
+            !string.IsNullOrWhiteSpace(gd.ClientId) &&
+            !string.IsNullOrWhiteSpace(gd.ClientSecret))
+        {
+            return new ClientSecrets
+            {
+                ClientId = gd.ClientId.Trim(),
+                ClientSecret = gd.ClientSecret.Trim()
+            };
+        }
+
+        var credPath = GetCredentialsFilePath();
         if (!File.Exists(credPath))
         {
             credPath = Path.Combine(AppPaths.AppBaseDirectory, CredentialsFileName);
@@ -31,23 +100,77 @@ public class GoogleDriveStorageProvider : IStorageProvider
 
         if (!File.Exists(credPath))
         {
-            Log.Warning("Google Drive credentials file not found: {Path}", credPath);
+            Log.Warning("Google Drive credentials not configured (no Client ID/Secret and file not found: {Path})", credPath);
             return null;
         }
 
-        await using var stream = new FileStream(credPath, FileMode.Open, FileAccess.Read);
-        var tokenDir = Path.Combine(dataDir, "gdrive_token_store");
+        using var stream = new FileStream(credPath, FileMode.Open, FileAccess.Read);
+        return GoogleClientSecrets.FromStream(stream).Secrets;
+    }
+
+    private async Task<UserCredential?> GetUserCredentialAsync(CancellationToken ct, AppConfig? config = null, bool forceReauth = false)
+    {
+        var secrets = ResolveClientSecrets(config);
+        if (secrets == null) return null;
+
+        var tokenDir = GetTokenStoreDirectory();
+        if (forceReauth && Directory.Exists(tokenDir))
+        {
+            try { Directory.Delete(tokenDir, recursive: true); } catch { /* best-effort */ }
+        }
+
         return await GoogleWebAuthorizationBroker.AuthorizeAsync(
-            GoogleClientSecrets.FromStream(stream).Secrets,
+            secrets,
             [DriveService.Scope.Drive],
             "user",
             ct,
             new FileDataStore(tokenDir, true));
     }
 
-    private async Task<DriveService?> CreateDriveServiceAsync(CancellationToken ct)
+    public async Task<Result<string>> SignInAndVerifyAsync(AppConfig config, bool forceReauth = false, CancellationToken ct = default)
     {
-        var credential = await GetUserCredentialAsync(ct);
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(config.GDrive.ClientId) &&
+                !string.IsNullOrWhiteSpace(config.GDrive.ClientSecret))
+            {
+                SaveClientSecretsToFile(config.GDrive.ClientId, config.GDrive.ClientSecret);
+            }
+
+            var credential = await GetUserCredentialAsync(ct, config, forceReauth);
+            if (credential == null)
+            {
+                return Result<string>.Failure(
+                    "Enter your Google OAuth Client ID & Client Secret, or import a credentials.json file first.");
+            }
+
+            using var service = new DriveService(new BaseClientService.Initializer
+            {
+                HttpClientInitializer = credential,
+                ApplicationName = "UniBackup"
+            });
+
+            var aboutReq = service.About.Get();
+            aboutReq.Fields = "user(emailAddress,displayName)";
+            var about = await aboutReq.ExecuteAsync(ct);
+
+            var email = about.User?.EmailAddress;
+            var label = !string.IsNullOrWhiteSpace(email)
+                ? email
+                : (!string.IsNullOrWhiteSpace(about.User?.DisplayName) ? about.User.DisplayName : "Google Account");
+
+            return Result<string>.Success(label);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "[Google Drive] Sign-in failed: {Error}", ex.Message);
+            return Result<string>.Failure($"Google Drive sign-in failed: {ex.Message}");
+        }
+    }
+
+    private async Task<DriveService?> CreateDriveServiceAsync(CancellationToken ct, AppConfig? config = null)
+    {
+        var credential = await GetUserCredentialAsync(ct, config);
         if (credential == null) return null;
 
         return new DriveService(new BaseClientService.Initializer

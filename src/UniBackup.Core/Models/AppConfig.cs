@@ -259,6 +259,15 @@ public class GDriveSettings
     [JsonPropertyName("account_label")]
     public string AccountLabel { get; set; } = "";
 
+    [JsonPropertyName("client_id")]
+    public string ClientId { get; set; } = "";
+
+    [JsonPropertyName("client_secret")]
+    public string ClientSecret { get; set; } = "";
+
+    [JsonPropertyName("connected_email")]
+    public string ConnectedEmail { get; set; } = "";
+
     [JsonPropertyName("target_folder")]
     public string TargetFolder { get; set; } = "/Backups";
 

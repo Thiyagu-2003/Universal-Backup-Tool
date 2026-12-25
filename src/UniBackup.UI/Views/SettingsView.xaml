@@ -937,12 +937,17 @@
 
                             <!-- PROVIDER 2: GOOGLE DRIVE -->
                             <StackPanel Visibility="{Binding IsGDriveProviderSelected, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                     <Image Source="{StaticResource BrandDrawingGoogleDrive}" Width="22" Height="22" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Google Drive Cloud Storage (OAuth 2.0)" FontWeight="Bold" FontSize="{StaticResource FontSizeRowTitle}" Foreground="{DynamicResource BrushInk}" VerticalAlignment="Center"/>
                                 </StackPanel>
 
-                                <Grid Margin="0,0,0,16">
+                                <!-- Connection Status Banner -->
+                                <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,16" Background="{DynamicResource BrushSunken}" BorderBrush="{DynamicResource BrushLine}" BorderThickness="1">
+                                    <TextBlock Text="{Binding GDriveConnectedStatus}" FontSize="{StaticResource FontSizeHelp}" Foreground="{DynamicResource BrushInkMuted}" TextWrapping="Wrap"/>
+                                </Border>
+
+                                <Grid Margin="0,0,0,14">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="16"/>
@@ -954,10 +959,33 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Account Label" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
-                                        <TextBox Text="{Binding Config.GDrive.AccountLabel, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" Tag="e.g. Corporate Google Drive" Margin="0,4,0,0"/>
+                                        <TextBox Text="{Binding Config.GDrive.AccountLabel, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" Tag="e.g. My Google Drive" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Grid>
-                                <Button Content="Test Google Drive connection" Command="{Binding TestCloudConnectionCommand}" CommandParameter="GDrive" Style="{StaticResource BtnQuiet}" Height="36" Padding="18,0" HorizontalAlignment="Left"/>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="OAuth Client ID (Desktop App)" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                        <TextBox Text="{Binding Config.GDrive.ClientId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="123456.apps.googleusercontent.com" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="OAuth Client Secret" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
+                                        <TextBox Text="{Binding Config.GDrive.ClientSecret, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="GOCSPX-..." Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <Button Content="Sign in with Google (Browser)" Command="{Binding SignInGDriveCommand}" Style="{StaticResource BtnPrimary}" Height="36" Padding="18,0" Margin="0,0,10,8"/>
+                                    <Button Content="Import credentials.json..." Command="{Binding ImportGDriveCredentialsJsonCommand}" Style="{StaticResource BtnQuiet}" Height="36" Padding="16,0" Margin="0,0,10,8"/>
+                                    <Button Content="Test connection" Command="{Binding TestCloudConnectionCommand}" CommandParameter="GDrive" Style="{StaticResource BtnQuiet}" Height="36" Padding="16,0" Margin="0,0,10,8"/>
+                                    <Button Content="Disconnect" Command="{Binding DisconnectGDriveCommand}" Style="{StaticResource BtnQuiet}" Height="36" Padding="16,0" Margin="0,0,0,8"
+                                            Visibility="{Binding IsGDriveConnected, Converter={StaticResource BoolToVis}}"/>
+                                </WrapPanel>
                             </StackPanel>
 
                             <!-- PROVIDER 3: AZURE BLOB -->

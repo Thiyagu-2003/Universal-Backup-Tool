@@ -1655,11 +1655,50 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void ReauthenticateGoogleDrive()
     {
-        NotificationHub.ShowSuccess("Google Drive sign-in active (headless ready). Copy gdrive_credentials.json to other servers to reuse.", "Google Drive Connected");
+        _ = ConnectGoogleDriveAsync(forceReauth: true);
     }
 
     [RelayCommand]
-    public void TestGoogleDrive() => ReauthenticateGoogleDrive();
+    public void TestGoogleDrive()
+    {
+        _ = ConnectGoogleDriveAsync(forceReauth: false);
+    }
+
+    public async Task<Result<string>> ConnectGoogleDriveAsync(bool forceReauth = false)
+    {
+        var provider = new UniBackup.Infrastructure.Storage.GoogleDriveStorageProvider();
+        var result = await provider.SignInAndVerifyAsync(Config, forceReauth);
+        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value))
+        {
+            Config.GDrive.ConnectedEmail = result.Value;
+            Config.GDrive.Enabled = true;
+            if (string.IsNullOrWhiteSpace(Config.GDrive.AccountLabel))
+            {
+                Config.GDrive.AccountLabel = result.Value;
+            }
+            await _configService.SaveConfigAsync(Config);
+            NotificationHub.ShowSuccess($"Signed in as {result.Value}. Refresh token saved locally for headless & scheduled runs.", "Google Drive Connected");
+        }
+        else
+        {
+            NotificationHub.ShowError(result.Error ?? "Could not connect to Google Drive.", "Google Drive Sign-In Failed");
+        }
+        return result;
+    }
+
+    public async Task DisconnectGoogleDriveAsync()
+    {
+        UniBackup.Infrastructure.Storage.GoogleDriveStorageProvider.SignOut();
+        Config.GDrive.ConnectedEmail = "";
+        Config.GDrive.Enabled = false;
+        await _configService.SaveConfigAsync(Config);
+        NotificationHub.ShowInfo("Google Drive token cleared from this machine.", "Google Drive Disconnected");
+    }
+
+    public void DisconnectGoogleDrive()
+    {
+        _ = DisconnectGoogleDriveAsync();
+    }
 
     [RelayCommand]
     public async Task TestAzureAsync()

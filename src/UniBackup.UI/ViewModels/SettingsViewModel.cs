@@ -1236,6 +1236,69 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
+    public bool IsGDriveConnected => !string.IsNullOrWhiteSpace(Config.GDrive?.ConnectedEmail);
+
+    public string GDriveConnectedStatus => IsGDriveConnected
+        ? $"Connected as {Config.GDrive.ConnectedEmail}"
+        : "Not signed in — enter OAuth Client ID & Secret or import credentials.json, then sign in via browser.";
+
+    [RelayCommand]
+    public async Task SignInGDriveAsync()
+    {
+        if (_mainVm == null) return;
+        IsTestingCloud = true;
+        HasCloudTestFeedback = true;
+        CloudTestFeedback = "Opening browser for Google Drive sign-in...";
+        try
+        {
+            var result = await _mainVm.ConnectGoogleDriveAsync(forceReauth: true);
+            CloudTestFeedback = result.IsSuccess
+                ? $"Connected to Google Drive as {result.Value}."
+                : (result.Error ?? "Google Drive sign-in failed.");
+            OnPropertyChanged(nameof(GDriveConnectedStatus));
+            OnPropertyChanged(nameof(IsGDriveConnected));
+        }
+        finally
+        {
+            IsTestingCloud = false;
+        }
+    }
+
+    [RelayCommand]
+    public void ImportGDriveCredentialsJson()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Select Google OAuth Desktop credentials.json",
+            Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*"
+        };
+
+        if (dlg.ShowDialog() != true) return;
+
+        var res = UniBackup.Infrastructure.Storage.GoogleDriveStorageProvider.ImportCredentialsJsonFile(dlg.FileName);
+        HasCloudTestFeedback = true;
+        if (res.IsSuccess)
+        {
+            CloudTestFeedback = $"Imported OAuth credentials JSON from {System.IO.Path.GetFileName(dlg.FileName)}. Click 'Sign in with Google' to authorize in browser.";
+            NotificationHub.ShowSuccess("Google OAuth credentials imported. Click 'Sign in with Google' to authorize.", "Credentials Imported");
+        }
+        else
+        {
+            CloudTestFeedback = res.Error ?? "Invalid credentials JSON file.";
+            NotificationHub.ShowError(CloudTestFeedback, "Import Failed");
+        }
+    }
+
+    [RelayCommand]
+    public void DisconnectGDrive()
+    {
+        _mainVm?.DisconnectGoogleDrive();
+        HasCloudTestFeedback = true;
+        CloudTestFeedback = "Disconnected from Google Drive.";
+        OnPropertyChanged(nameof(GDriveConnectedStatus));
+        OnPropertyChanged(nameof(IsGDriveConnected));
+    }
+
     [RelayCommand]
     public async Task TestCloudConnectionAsync(string provider)
     {
@@ -1255,7 +1318,12 @@ public partial class SettingsViewModel : ObservableObject
                         break;
                     case "gdrive":
                     case "googledrive":
-                        _mainVm.TestGoogleDrive();
+                        var gdResult = await _mainVm.ConnectGoogleDriveAsync(forceReauth: false);
+                        CloudTestFeedback = gdResult.IsSuccess
+                            ? $"Connected to Google Drive as {gdResult.Value}."
+                            : (gdResult.Error ?? "Google Drive connection failed.");
+                        OnPropertyChanged(nameof(GDriveConnectedStatus));
+                        OnPropertyChanged(nameof(IsGDriveConnected));
                         break;
                     case "azure":
                         await _mainVm.TestAzureAsync();
