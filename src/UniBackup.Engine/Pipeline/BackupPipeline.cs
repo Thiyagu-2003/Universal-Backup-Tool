@@ -160,10 +160,50 @@ public partial class BackupPipeline
             Log.Information("========== [JOB START] {JobName} (ID: {JobId}) ==========", job.Name, job.Id);
             Report("Preflight", 5, "Performing pre-flight disk and path validation...");
 
-            // 1. Validate source path
-            if (!Directory.Exists(job.EffectiveSourcePath))
+            // 1. Resolve IIS:<SiteName> virtual source paths to physical folder path, then validate
+            var sourcePath = job.EffectiveSourcePath;
+            if (sourcePath.StartsWith("IIS:", StringComparison.OrdinalIgnoreCase))
             {
-                var err = $"Source directory does not exist or is unreachable: {job.EffectiveSourcePath}";
+                var siteSpec = sourcePath[4..].Trim();
+                var siteNames = siteSpec.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                if (siteNames.Length == 0)
+                {
+                    var err = $"No IIS site name specified in source: {sourcePath}";
+                    Log.Error(err);
+                    history.Status = "FAILED";
+                    history.ErrorMessage = err;
+                    return history;
+                }
+
+                var iisService = new UniBackup.Infrastructure.Windows.IisSiteDiscoveryService();
+                var discovery = await iisService.DiscoverSitesAsync();
+                if (discovery.IsFailure)
+                {
+                    var err = $"Could not resolve IIS site '{siteSpec}': {discovery.Error}";
+                    Log.Error(err);
+                    history.Status = "FAILED";
+                    history.ErrorMessage = err;
+                    return history;
+                }
+
+                var matched = discovery.Value
+                    .FirstOrDefault(s => string.Equals(s.Name, siteNames[0], StringComparison.OrdinalIgnoreCase));
+                if (matched == null || string.IsNullOrWhiteSpace(matched.PhysicalPath))
+                {
+                    var err = $"IIS site '{siteNames[0]}' was not found on this machine or has no physical path configured.";
+                    Log.Error(err);
+                    history.Status = "FAILED";
+                    history.ErrorMessage = err;
+                    return history;
+                }
+
+                Log.Information("Resolved IIS site '{SiteName}' to physical path: {PhysicalPath}", matched.Name, matched.PhysicalPath);
+                sourcePath = matched.PhysicalPath;
+            }
+
+            if (!Directory.Exists(sourcePath))
+            {
+                var err = $"Source directory does not exist or is unreachable: {sourcePath}";
                 Log.Error(err);
                 history.Status = "FAILED";
                 history.ErrorMessage = err;
@@ -197,7 +237,7 @@ public partial class BackupPipeline
             });
 
             var compressResult = await _archiveService.CreateZipArchiveAsync(
-                job.EffectiveSourcePath,
+                sourcePath,
                 stagedArchiveFile,
                 useVss: job.UseVss,
                 compressProgress,
