@@ -1386,20 +1386,20 @@
                 <!-- Left: Unsaved Changes State & Message -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Unsaved Changes Detected Badge -->
-                    <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushSaffronSoft}" Margin="0,0,12,0" Padding="12,6"
+                    <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushSaffronSoft}" Margin="0,0,12,0" Padding="12,4"
                             Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVis}}">
-                        <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource BrushSaffron}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Unsaved changes detected" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBadge}" Foreground="{DynamicResource BrushSaffron}"/>
+                            <TextBlock Text="Unsaved changes detected" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBadge}" Foreground="{DynamicResource BrushSaffron}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
                     <!-- All Saved Badge -->
-                    <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushJadeSoft}" Margin="0,0,12,0" Padding="12,6"
+                    <Border Style="{StaticResource BadgePill}" Background="{DynamicResource BrushJadeSoft}" Margin="0,0,12,0" Padding="12,4"
                             Visibility="{Binding HasUnsavedChanges, Converter={StaticResource InverseBoolToVis}}">
-                        <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="{StaticResource IconCheck}" Fill="{DynamicResource BrushJade}" Width="10" Height="10" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="All settings saved" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBadge}" Foreground="{DynamicResource BrushJade}"/>
+                            <TextBlock Text="All settings saved" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBadge}" Foreground="{DynamicResource BrushJade}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 

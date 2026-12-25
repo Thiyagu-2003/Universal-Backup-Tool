@@ -725,11 +725,11 @@
         </Setter>
     </Style>
 
-    <!-- Badge Style (22px pill, 11.5/600) -->
+    <!-- Badge Style (auto-height pill, min 24px so custom padding never clips text) -->
     <Style x:Key="BadgePill" TargetType="{x:Type Border}">
-        <Setter Property="CornerRadius" Value="11"/>
-        <Setter Property="Height" Value="22"/>
-        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="Padding" Value="10,3"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>

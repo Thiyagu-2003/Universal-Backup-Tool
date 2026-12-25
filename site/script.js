@@ -234,7 +234,7 @@ Get-FileHash .\\UniBackup.exe -Algorithm SHA256`,
 
 <span class="c-comment"># Verify SHA-256 integrity before first launch</span>
 <span class="c-cmd">Get-FileHash</span> .\\UniBackup.exe <span class="c-flag">-Algorithm</span> SHA256
-<span class="c-ok">E863ADBA4E3C5767FBE437F8AD8846E9D1E81C872B347E1E2008471877E39CB8</span>`
+<span class="c-ok">A1D9E3F4214AFE2085CF7E5138F70649A62C1E8DC767D4D795C9F1932C6F06F5</span>`
     }
   };
 

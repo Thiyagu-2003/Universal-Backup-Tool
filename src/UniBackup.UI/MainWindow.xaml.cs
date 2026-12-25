@@ -180,19 +180,26 @@ public partial class MainWindow : Window
             }
             else if (tag == "Recovery" && _viewModel.CloudArchives.Count == 0)
             {
-                _ = _viewModel.RefreshRecoveryCommand.ExecuteAsync(null);
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+                {
+                    _ = _viewModel.RefreshRecoveryCommand.ExecuteAsync(null);
+                });
             }
             else if (tag == "Logs")
             {
-                _ = _viewModel.Logs.RefreshLogsCommand.ExecuteAsync(null);
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+                {
+                    _ = _viewModel.Logs.RefreshLogsCommand.ExecuteAsync(null);
+                });
             }
 
             if (targetElement != null && SystemParameters.ClientAreaAnimation)
             {
-                var fadeIn = new DoubleAnimation(0.0, 1.0, new Duration(TimeSpan.FromMilliseconds(320)))
+                var fadeIn = new DoubleAnimation(0.82, 1.0, new Duration(TimeSpan.FromMilliseconds(120)))
                 {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
                 };
+                fadeIn.Completed += (_, _) => targetElement.BeginAnimation(OpacityProperty, null);
                 targetElement.BeginAnimation(OpacityProperty, fadeIn);
             }
         }
