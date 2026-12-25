@@ -1236,6 +1236,15 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
+    public string AppVersionDisplay
+    {
+        get
+        {
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            return ver != null ? $"v{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "v1.0.0";
+        }
+    }
+
     public bool IsGDriveConnected => !string.IsNullOrWhiteSpace(Config.GDrive?.ConnectedEmail);
 
     public string GDriveConnectedStatus => IsGDriveConnected

@@ -66,15 +66,22 @@
                                    FontSize="{StaticResource FontSizeSecondary}" Foreground="{DynamicResource BrushInkMuted}" Margin="0,3,0,0"/>
                     </StackPanel>
 
-                    <!-- Quick Engine Health Status in Header (Prominent Pastel Badge) -->
-                    <Border Grid.Column="1" VerticalAlignment="Center" CornerRadius="12" BorderThickness="1"
-                            Background="{Binding EngineSummaryBadgeBg}" BorderBrush="{Binding EngineSummaryBadgeBorder}"
-                            Padding="14,6">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="8" Height="8" Fill="{Binding EngineSummaryBadgeColor}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding EngineSummaryBadgeText}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBadge}" Foreground="{Binding EngineSummaryBadgeColor}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                    <!-- App Version + Quick Engine Health Status in Header -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border CornerRadius="12" BorderThickness="1" Margin="0,0,10,0"
+                                Background="{DynamicResource BrushSunken}" BorderBrush="{DynamicResource BrushLine}"
+                                Padding="12,6">
+                            <TextBlock Text="{Binding AppVersionDisplay}" FontFamily="{StaticResource FontFamilyMono}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBadge}" Foreground="{DynamicResource BrushInkMuted}" VerticalAlignment="Center"/>
+                        </Border>
+                        <Border CornerRadius="12" BorderThickness="1"
+                                Background="{Binding EngineSummaryBadgeBg}" BorderBrush="{Binding EngineSummaryBadgeBorder}"
+                                Padding="14,6">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="8" Height="8" Fill="{Binding EngineSummaryBadgeColor}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding EngineSummaryBadgeText}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBadge}" Foreground="{Binding EngineSummaryBadgeColor}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </Grid>
 
                 <!-- Floating Horizontal Submenu Container (Centered, Elevated, Modern & Colorful) -->

@@ -178,7 +178,8 @@ public partial class MainWindow : Window
                     _viewModel.NewJob.CloseAction = () => SwitchToTab("Backups");
                 }
             }
-            else if (tag == "Recovery" && _viewModel.CloudArchives.Count == 0)
+            else if (tag == "Recovery" && _viewModel.CloudArchives.Count == 0 &&
+                     (_viewModel.Config.Aws.Enabled || _viewModel.Config.GDrive.Enabled || _viewModel.Config.Local.Enabled || _viewModel.Config.Azure.Enabled))
             {
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
                 {

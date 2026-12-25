@@ -1021,7 +1021,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var result = await _recoveryService.ListAllArchivesAsync(Config);
+            var result = await Task.Run(() => _recoveryService.ListAllArchivesAsync(Config));
             CloudArchives.Clear();
             if (result.IsSuccess)
             {
