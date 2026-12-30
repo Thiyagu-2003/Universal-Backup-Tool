@@ -45,9 +45,15 @@ public class FtpStorageProvider : IStorageProvider
             Status = "FAILED"
         };
 
+        if (!File.Exists(localFilePath))
+            return Result<DestinationRunResult>.Failure($"Archive file does not exist: {localFilePath}");
+
+        if (string.IsNullOrWhiteSpace(config.Ftp.Host))
+            return Result<DestinationRunResult>.Failure("FTP host is not configured.");
+
         var fileName = Path.GetFileName(localFilePath);
-        var folder = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
-        var remotePath = $"{folder.TrimEnd('/')}/{fileName}";
+        var folder = (targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job)).Replace('\\', '/').TrimEnd('/');
+        var remotePath = string.IsNullOrEmpty(folder) ? $"/{fileName}" : $"{folder}/{fileName}";
 
         var sw = Stopwatch.StartNew();
         using var client = CreateClient(config);
@@ -106,8 +112,11 @@ public class FtpStorageProvider : IStorageProvider
         string? folderPrefix = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(config.Ftp.Host))
+            return Result<List<CloudArchiveItem>>.Failure("FTP host is not configured.");
+
         var items = new List<CloudArchiveItem>();
-        var folder = folderPrefix ?? config.Ftp.RemoteFolder;
+        var folder = (folderPrefix ?? config.Ftp.RemoteFolder).Replace('\\', '/');
         using var client = CreateClient(config);
 
         try
@@ -206,14 +215,17 @@ public class FtpStorageProvider : IStorageProvider
         try
         {
             await client.AutoConnect(ct);
-            if (!await client.DirectoryExists(targetFolder, ct)) return Result<int>.Success(0);
+            var folder = targetFolder.Replace('\\', '/');
+            if (!await client.DirectoryExists(folder, ct)) return Result<int>.Success(0);
 
             var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
-            var list = await client.GetListing(targetFolder, FtpListOption.AllFiles, ct);
+            var list = await client.GetListing(folder, FtpListOption.AllFiles, ct);
 
             foreach (var item in list)
             {
-                if (item.Type == FtpObjectType.File && item.Modified.ToUniversalTime() < cutoff)
+                if (item.Type == FtpObjectType.File &&
+                    item.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                    item.Modified.ToUniversalTime() < cutoff)
                 {
                     await client.DeleteFile(item.FullName, ct);
                     deleted++;
@@ -234,6 +246,9 @@ public class FtpStorageProvider : IStorageProvider
 
     public async Task<Result> ValidateConnectionAsync(AppConfig config, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(config.Ftp.Host))
+            return Result.Failure("FTP host is empty.");
+
         using var client = CreateClient(config);
         try
         {

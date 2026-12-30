@@ -107,12 +107,16 @@ public partial class BackupPipeline
 
             if (okCount > 0)
             {
-                var retentionDays = job.Retention?.KeepDays ?? job.RetentionDaysOverride;
-                foreach (var provider in activeProviders)
+                var succeededNames = history.Destinations
+                    .Where(d => d.Status == "SUCCESS")
+                    .Select(d => d.Destination)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var provider in activeProviders.Where(p => succeededNames.Contains(p.Name)))
                 {
                     try
                     {
-                        var days = retentionDays ?? (provider.Name == "s3" ? config.Aws.RetentionDays : config.GDrive.RetentionDays);
+                        var days = DestinationFolders.ResolveRetentionDays(provider.Name, config, job);
                         if (days > 0)
                         {
                             report("Retention", 92, $"Applying retention ({days} days) on {provider.Name.ToUpperInvariant()}...");

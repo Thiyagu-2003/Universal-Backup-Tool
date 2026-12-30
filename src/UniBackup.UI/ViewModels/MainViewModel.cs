@@ -196,13 +196,13 @@ public partial class MainViewModel : ObservableObject
     private string _serverLabel = ServerIdentity.Current.DisplayLabel;
 
     [ObservableProperty]
-    private string _hostDisplay = $"{Environment.MachineName} · 192.168.1.24";
+    private string _hostDisplay = ServerIdentity.Current.DisplayLabel;
 
     [ObservableProperty]
     private string _tempFreeSpaceDisplay = "";
 
     [ObservableProperty]
-    private string _tempDiskFreeGbDisplay = "45.65 GB";
+    private string _tempDiskFreeGbDisplay = "—";
 
     [ObservableProperty]
     private string _tempDiskDrive = @"C:\UniBackup\temp";
@@ -611,7 +611,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch
         {
-            TempDiskFreeGbDisplay = "45.65 GB";
+            TempDiskFreeGbDisplay = "—";
         }
     }
 

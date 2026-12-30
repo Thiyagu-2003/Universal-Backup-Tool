@@ -65,9 +65,16 @@ public class SftpStorageProvider : IStorageProvider
             Status = "FAILED"
         };
 
+        if (!File.Exists(localFilePath))
+            return Result<DestinationRunResult>.Failure($"Archive file does not exist: {localFilePath}");
+
+        if (string.IsNullOrWhiteSpace(config.Sftp.Host))
+            return Result<DestinationRunResult>.Failure("SFTP host is not configured.");
+
         var fileName = Path.GetFileName(localFilePath);
-        var folder = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
-        var remotePath = $"{folder.TrimEnd('/')}/{fileName}";
+        var rawFolder = (targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job)).Replace('\\', '/').Trim('/');
+        var folder = string.IsNullOrEmpty(rawFolder) ? "/" : $"/{rawFolder}";
+        var remotePath = string.IsNullOrEmpty(rawFolder) ? $"/{fileName}" : $"/{rawFolder}/{fileName}";
 
         var sw = Stopwatch.StartNew();
         using var client = CreateClient(config);
@@ -75,7 +82,10 @@ public class SftpStorageProvider : IStorageProvider
         try
         {
             await Task.Run(() => client.Connect(), ct);
-            EnsureRemoteDirectory(client, folder);
+            if (!string.IsNullOrEmpty(rawFolder))
+            {
+                EnsureRemoteDirectory(client, folder);
+            }
 
             var fi = new FileInfo(localFilePath);
             var totalBytes = fi.Length;
@@ -119,8 +129,11 @@ public class SftpStorageProvider : IStorageProvider
         string? folderPrefix = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(config.Sftp.Host))
+            return Result<List<CloudArchiveItem>>.Failure("SFTP host is not configured.");
+
         var items = new List<CloudArchiveItem>();
-        var folder = folderPrefix ?? config.Sftp.RemoteFolder;
+        var folder = (folderPrefix ?? config.Sftp.RemoteFolder).Replace('\\', '/');
         using var client = CreateClient(config);
 
         try
@@ -134,7 +147,7 @@ public class SftpStorageProvider : IStorageProvider
             var files = client.ListDirectory(folder);
             foreach (var file in files)
             {
-                if (!file.IsDirectory && !file.IsSymbolicLink)
+                if (!file.IsDirectory && !file.IsSymbolicLink && file.Name is not "." and not "..")
                 {
                     items.Add(new CloudArchiveItem
                     {
@@ -223,14 +236,17 @@ public class SftpStorageProvider : IStorageProvider
         try
         {
             await Task.Run(() => client.Connect(), ct);
-            if (!client.Exists(targetFolder)) return Result<int>.Success(0);
+            var folder = targetFolder.Replace('\\', '/');
+            if (!client.Exists(folder)) return Result<int>.Success(0);
 
             var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
-            var files = client.ListDirectory(targetFolder);
+            var files = client.ListDirectory(folder);
 
             foreach (var f in files)
             {
-                if (!f.IsDirectory && f.LastWriteTimeUtc < cutoff)
+                if (!f.IsDirectory && !f.IsSymbolicLink && f.Name is not "." and not ".." &&
+                    f.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                    f.LastWriteTimeUtc < cutoff)
                 {
                     client.DeleteFile(f.FullName);
                     deleted++;
@@ -251,6 +267,9 @@ public class SftpStorageProvider : IStorageProvider
 
     public async Task<Result> ValidateConnectionAsync(AppConfig config, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(config.Sftp.Host))
+            return Result.Failure("SFTP host is empty.");
+
         using var client = CreateClient(config);
         try
         {

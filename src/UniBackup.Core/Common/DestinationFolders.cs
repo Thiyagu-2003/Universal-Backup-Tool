@@ -48,4 +48,29 @@ public static class DestinationFolders
 
         return (isS3 ? ServerIdentity.Current.DefaultS3Prefix : ServerIdentity.Current.DefaultGDriveFolder).TrimEnd('/');
     }
+
+    public static int ResolveRetentionDays(string provider, AppConfig config, BackupJob job)
+    {
+        if (job.RetentionDaysOverride.HasValue)
+            return job.RetentionDaysOverride.Value;
+
+        if (job.Retention != null && job.Retention.KeepDays > 0)
+            return job.Retention.KeepDays;
+
+        return provider.ToLowerInvariant() switch
+        {
+            "s3" => config.Aws.RetentionDays,
+            "gdrive" => config.GDrive.RetentionDays,
+            "azure" => config.Azure.RetentionDays,
+            "local" => config.Local.RetentionDays,
+            "ftp" => config.Ftp.RetentionDays,
+            "sftp" => config.Sftp.RetentionDays,
+            "webdav" => config.WebDav.RetentionDays,
+            "dropbox" => config.Dropbox.RetentionDays,
+            "onedrive" => config.OneDrive.RetentionDays,
+            "box" => config.Box.RetentionDays,
+            _ => config.GDrive.RetentionDays
+        };
+    }
 }
+

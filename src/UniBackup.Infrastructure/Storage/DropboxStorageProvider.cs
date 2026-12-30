@@ -62,8 +62,8 @@ public class DropboxStorageProvider : IStorageProvider
             return Result<DestinationRunResult>.Failure("Dropbox Access Token is not configured.");
 
         var fileName = Path.GetFileName(localFilePath);
-        var folder = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
-        var remotePath = $"/{folder.Trim('/')}/{fileName}";
+        var folder = (targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job)).Replace('\\', '/').Trim('/');
+        var remotePath = string.IsNullOrEmpty(folder) ? $"/{fileName}" : $"/{folder}/{fileName}";
 
         var sw = Stopwatch.StartNew();
         using var client = CreateClient(config);
@@ -126,15 +126,15 @@ public class DropboxStorageProvider : IStorageProvider
             return Result<List<CloudArchiveItem>>.Failure("Dropbox Access Token is not configured.");
 
         using var client = CreateClient(config);
-        var folder = folderPrefix ?? config.Dropbox.RemoteFolder;
-        if (string.IsNullOrWhiteSpace(folder) || folder == "/") folder = "";
-        else if (!folder.StartsWith("/")) folder = "/" + folder;
+        var folder = (folderPrefix ?? config.Dropbox.RemoteFolder ?? "").Replace('\\', '/').Trim('/');
+        folder = string.IsNullOrEmpty(folder) ? "" : "/" + folder;
 
         try
         {
+            var items = new List<CloudArchiveItem>();
             var reqObj = new { path = folder, recursive = false };
-            var content = new StringContent(JsonSerializer.Serialize(reqObj), Encoding.UTF8, "application/json");
-            var response = await client.PostAsync("https://api.dropboxapi.com/2/files/list_folder", content, ct);
+            using var initialContent = new StringContent(JsonSerializer.Serialize(reqObj), Encoding.UTF8, "application/json");
+            var response = await client.PostAsync("https://api.dropboxapi.com/2/files/list_folder", initialContent, ct);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -142,35 +142,50 @@ public class DropboxStorageProvider : IStorageProvider
                 return Result<List<CloudArchiveItem>>.Failure($"Dropbox list_folder failed: {err}");
             }
 
-            var json = await response.Content.ReadAsStringAsync(ct);
-            var doc = JsonNode.Parse(json);
-            var entries = doc?["entries"]?.AsArray();
-            var items = new List<CloudArchiveItem>();
-
-            if (entries != null)
+            while (true)
             {
-                foreach (var entry in entries)
-                {
-                    var tag = entry != null ? sourceTag(entry) : "";
-                    if (tag == "file")
-                    {
-                        var name = entry?["name"]?.GetValue<string>() ?? "";
-                        var path = entry?["path_display"]?.GetValue<string>() ?? name;
-                        var size = entry?["size"]?.GetValue<long>() ?? 0;
-                        var modifiedStr = entry?["server_modified"]?.GetValue<string>();
-                        DateTime? modified = DateTime.TryParse(modifiedStr, out var dt) ? dt : null;
+                var json = await response.Content.ReadAsStringAsync(ct);
+                var doc = JsonNode.Parse(json);
+                var entries = doc?["entries"]?.AsArray();
 
-                        items.Add(new CloudArchiveItem
+                if (entries != null)
+                {
+                    foreach (var entry in entries)
+                    {
+                        var tag = entry != null ? sourceTag(entry) : "";
+                        if (tag == "file")
                         {
-                            KeyOrId = path,
-                            DisplayName = name,
-                            CloudFolder = folder,
-                            SizeBytes = size,
-                            LastModified = modified,
-                            Destination = Name
-                        });
+                            var name = entry?["name"]?.GetValue<string>() ?? "";
+                            var path = entry?["path_display"]?.GetValue<string>() ?? name;
+                            var size = entry?["size"]?.GetValue<long>() ?? 0;
+                            var modifiedStr = entry?["server_modified"]?.GetValue<string>();
+                            DateTime? modified = DateTime.TryParse(
+                                modifiedStr,
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+                                out var dt) ? dt : null;
+
+                            items.Add(new CloudArchiveItem
+                            {
+                                KeyOrId = path,
+                                DisplayName = name,
+                                CloudFolder = folder,
+                                SizeBytes = size,
+                                LastModified = modified,
+                                Destination = Name
+                            });
+                        }
                     }
                 }
+
+                var hasMore = doc?["has_more"]?.GetValue<bool>() ?? false;
+                var cursor = doc?["cursor"]?.GetValue<string>();
+                if (!hasMore || string.IsNullOrEmpty(cursor)) break;
+
+                ct.ThrowIfCancellationRequested();
+                using var continueContent = new StringContent(JsonSerializer.Serialize(new { cursor }), Encoding.UTF8, "application/json");
+                response = await client.PostAsync("https://api.dropboxapi.com/2/files/list_folder/continue", continueContent, ct);
+                if (!response.IsSuccessStatusCode) break;
             }
 
             return Result<List<CloudArchiveItem>>.Success(items);
@@ -267,7 +282,9 @@ public class DropboxStorageProvider : IStorageProvider
 
         foreach (var item in listRes.Value)
         {
-            if (item.LastModified.HasValue && item.LastModified.Value < cutoff)
+            if (item.DisplayName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                item.LastModified.HasValue &&
+                item.LastModified.Value < cutoff)
             {
                 var delRes = await DeleteAsync(config, item.KeyOrId, ct);
                 if (delRes.IsSuccess)

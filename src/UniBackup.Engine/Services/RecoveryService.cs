@@ -229,8 +229,10 @@ public class RecoveryService
                         if (!isMatch) continue;
                     }
 
-                    var destFile = Path.GetFullPath(Path.Combine(finalTargetDir, entry.FullName));
-                    if (!destFile.StartsWith(Path.GetFullPath(finalTargetDir), StringComparison.OrdinalIgnoreCase))
+                    var fullTargetDir = Path.GetFullPath(finalTargetDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    var destFile = Path.GetFullPath(Path.Combine(fullTargetDir, entry.FullName));
+                    if (!destFile.Equals(fullTargetDir, StringComparison.OrdinalIgnoreCase) &&
+                        !destFile.StartsWith(fullTargetDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     {
                         continue; // Zip Slip security check
                     }

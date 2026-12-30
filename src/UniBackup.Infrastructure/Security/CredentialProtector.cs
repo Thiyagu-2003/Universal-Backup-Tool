@@ -81,6 +81,9 @@ public class CredentialProtector : ICredentialProtector
         if (!string.IsNullOrEmpty(config.Aws.SecretAccessKey))
             config.Aws.SecretAccessKey = Seal(config.Aws.SecretAccessKey);
 
+        if (!string.IsNullOrEmpty(config.GDrive?.ClientSecret))
+            config.GDrive.ClientSecret = Seal(config.GDrive.ClientSecret);
+
         if (!string.IsNullOrEmpty(config.Email.Password))
             config.Email.Password = Seal(config.Email.Password);
 
@@ -116,6 +119,9 @@ public class CredentialProtector : ICredentialProtector
 
         if (!string.IsNullOrEmpty(config.Aws.SecretAccessKey))
             config.Aws.SecretAccessKey = Unseal(config.Aws.SecretAccessKey);
+
+        if (!string.IsNullOrEmpty(config.GDrive?.ClientSecret))
+            config.GDrive.ClientSecret = Unseal(config.GDrive.ClientSecret);
 
         if (!string.IsNullOrEmpty(config.Email.Password))
             config.Email.Password = Unseal(config.Email.Password);

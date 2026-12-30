@@ -88,8 +88,9 @@ public static class SqlRetentionPlanner
                 if (policy.GfsKeepWeeklies > 0)
                 {
                     var byWeek = fulls
-                        .GroupBy(f => CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(f.Timestamp, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday) + "_" + f.Timestamp.Year)
-                        .OrderByDescending(g => g.Key)
+                        .GroupBy(f => (Year: ISOWeek.GetYear(f.Timestamp), Week: ISOWeek.GetWeekOfYear(f.Timestamp)))
+                        .OrderByDescending(g => g.Key.Year)
+                        .ThenByDescending(g => g.Key.Week)
                         .Take(policy.GfsKeepWeeklies);
                     foreach (var weekGroup in byWeek)
                     {

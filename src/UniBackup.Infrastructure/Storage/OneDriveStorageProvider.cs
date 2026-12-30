@@ -125,41 +125,54 @@ public class OneDriveStorageProvider : IStorageProvider
 
         try
         {
-            var response = await client.GetAsync(url, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                var err = await response.Content.ReadAsStringAsync(ct);
-                return Result<List<CloudArchiveItem>>.Failure($"OneDrive list failed: {err}");
-            }
-
-            var json = await response.Content.ReadAsStringAsync(ct);
-            var doc = JsonNode.Parse(json);
-            var values = doc?["value"]?.AsArray();
             var items = new List<CloudArchiveItem>();
+            string? nextUrl = url;
 
-            if (values != null)
+            while (!string.IsNullOrEmpty(nextUrl))
             {
-                foreach (var item in values)
+                ct.ThrowIfCancellationRequested();
+                var response = await client.GetAsync(nextUrl, ct);
+                if (!response.IsSuccessStatusCode)
                 {
-                    if (item?["file"] != null)
-                    {
-                        var name = item["name"]?.GetValue<string>() ?? "";
-                        var id = item["id"]?.GetValue<string>() ?? name;
-                        var size = item["size"]?.GetValue<long>() ?? 0;
-                        var modifiedStr = item["lastModifiedDateTime"]?.GetValue<string>();
-                        DateTime? modified = DateTime.TryParse(modifiedStr, out var dt) ? dt : null;
+                    if (items.Count > 0) break;
+                    var err = await response.Content.ReadAsStringAsync(ct);
+                    return Result<List<CloudArchiveItem>>.Failure($"OneDrive list failed: {err}");
+                }
 
-                        items.Add(new CloudArchiveItem
+                var json = await response.Content.ReadAsStringAsync(ct);
+                var doc = JsonNode.Parse(json);
+                var values = doc?["value"]?.AsArray();
+
+                if (values != null)
+                {
+                    foreach (var item in values)
+                    {
+                        if (item?["file"] != null)
                         {
-                            KeyOrId = id,
-                            DisplayName = name,
-                            CloudFolder = folder,
-                            SizeBytes = size,
-                            LastModified = modified,
-                            Destination = Name
-                        });
+                            var name = item["name"]?.GetValue<string>() ?? "";
+                            var id = item["id"]?.GetValue<string>() ?? name;
+                            var size = item["size"]?.GetValue<long>() ?? 0;
+                            var modifiedStr = item["lastModifiedDateTime"]?.GetValue<string>();
+                            DateTime? modified = DateTime.TryParse(
+                                modifiedStr,
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+                                out var dt) ? dt : null;
+
+                            items.Add(new CloudArchiveItem
+                            {
+                                KeyOrId = id,
+                                DisplayName = name,
+                                CloudFolder = folder,
+                                SizeBytes = size,
+                                LastModified = modified,
+                                Destination = Name
+                            });
+                        }
                     }
                 }
+
+                nextUrl = doc?["@odata.nextLink"]?.GetValue<string>();
             }
 
             return Result<List<CloudArchiveItem>>.Success(items);
@@ -253,7 +266,9 @@ public class OneDriveStorageProvider : IStorageProvider
 
         foreach (var item in listRes.Value)
         {
-            if (item.LastModified.HasValue && item.LastModified.Value < cutoff)
+            if (item.DisplayName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                item.LastModified.HasValue &&
+                item.LastModified.Value < cutoff)
             {
                 var delRes = await DeleteAsync(config, item.KeyOrId, ct);
                 if (delRes.IsSuccess)

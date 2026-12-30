@@ -26,6 +26,9 @@ public class LocalStorageProvider : IStorageProvider
             Status = "FAILED"
         };
 
+        if (!File.Exists(localFilePath))
+            return Result<DestinationRunResult>.Failure($"Archive file does not exist: {localFilePath}");
+
         var targetBase = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
         var fileName = Path.GetFileName(localFilePath);
         var targetFilePath = Path.Combine(targetBase, fileName);
@@ -66,6 +69,7 @@ public class LocalStorageProvider : IStorageProvider
             sw.Stop();
             result.DurationSeconds = sw.Elapsed.TotalSeconds;
             result.ErrorMessage = ex.Message;
+            try { if (File.Exists(targetFilePath)) File.Delete(targetFilePath); } catch { }
             Log.Error(ex, "[Local Storage] Failed copying {File} to {Target}", fileName, targetFilePath);
             return Result<DestinationRunResult>.Failure($"Local storage upload failed: {ex.Message}");
         }
@@ -90,7 +94,12 @@ public class LocalStorageProvider : IStorageProvider
                 .Where(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
                             f.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ||
                             f.EndsWith(".trn", StringComparison.OrdinalIgnoreCase) ||
-                            f.EndsWith(".ubenc", StringComparison.OrdinalIgnoreCase));
+                            f.EndsWith(".ubenc", StringComparison.OrdinalIgnoreCase) ||
+                            f.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) ||
+                            f.EndsWith(".dump", StringComparison.OrdinalIgnoreCase) ||
+                            f.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ||
+                            f.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase) ||
+                            f.EndsWith(".db", StringComparison.OrdinalIgnoreCase));
 
             foreach (var filePath in files)
             {
@@ -181,7 +190,10 @@ public class LocalStorageProvider : IStorageProvider
         var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
         try
         {
-            var files = Directory.GetFiles(targetFolder, "*.*", SearchOption.AllDirectories);
+            var files = Directory.GetFiles(targetFolder, "*.*", SearchOption.AllDirectories)
+                .Where(f => !f.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) &&
+                            !f.EndsWith(".trn", StringComparison.OrdinalIgnoreCase) &&
+                            f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
             foreach (var f in files)
             {
                 var fi = new FileInfo(f);

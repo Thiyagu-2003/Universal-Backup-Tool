@@ -35,9 +35,12 @@ public class AzureBlobStorageProvider : IStorageProvider
             Status = "FAILED"
         };
 
+        if (!File.Exists(localFilePath))
+            return Result<DestinationRunResult>.Failure($"Archive file does not exist: {localFilePath}");
+
         var fileName = Path.GetFileName(localFilePath);
-        var folder = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
-        var blobKey = string.IsNullOrWhiteSpace(folder) ? fileName : $"{folder.Trim('/')}/{fileName}";
+        var folder = (targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job)).Replace('\\', '/').Trim('/');
+        var blobKey = string.IsNullOrWhiteSpace(folder) ? fileName : $"{folder}/{fileName}";
 
         var sw = Stopwatch.StartNew();
         try
@@ -98,7 +101,8 @@ public class AzureBlobStorageProvider : IStorageProvider
                 return Result<List<CloudArchiveItem>>.Success(items);
             }
 
-            var prefix = folderPrefix?.Trim('/') != null ? folderPrefix.Trim('/') + "/" : null;
+            var trimmed = folderPrefix?.Replace('\\', '/').Trim('/');
+            var prefix = !string.IsNullOrWhiteSpace(trimmed) ? trimmed + "/" : null;
             await foreach (var blobItem in container.GetBlobsAsync(prefix: prefix, cancellationToken: ct))
             {
                 items.Add(new CloudArchiveItem
@@ -135,7 +139,14 @@ public class AzureBlobStorageProvider : IStorageProvider
             var dir = Path.GetDirectoryName(destinationFilePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-            await blob.DownloadToAsync(destinationFilePath, ct);
+            var props = await blob.GetPropertiesAsync(cancellationToken: ct);
+            var totalBytes = props.Value.ContentLength;
+            var dlProgress = new Progress<long>(downloaded => progress?.Report((downloaded, totalBytes)));
+
+            await blob.DownloadToAsync(destinationFilePath, new BlobDownloadToOptions
+            {
+                ProgressHandler = dlProgress
+            }, ct);
             return Result.Success();
         }
         catch (Exception ex)
@@ -174,11 +185,14 @@ public class AzureBlobStorageProvider : IStorageProvider
             if (!await container.ExistsAsync(ct)) return Result<int>.Success(0);
 
             var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
-            var prefix = targetFolder?.Trim('/') != null ? targetFolder.Trim('/') + "/" : null;
+            var trimmed = targetFolder?.Replace('\\', '/').Trim('/');
+            var prefix = !string.IsNullOrWhiteSpace(trimmed) ? trimmed + "/" : null;
 
             await foreach (var blob in container.GetBlobsAsync(prefix: prefix, cancellationToken: ct))
             {
-                if (blob.Properties.LastModified.HasValue && blob.Properties.LastModified.Value.UtcDateTime < cutoff)
+                if (blob.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                    blob.Properties.LastModified.HasValue &&
+                    blob.Properties.LastModified.Value.UtcDateTime < cutoff)
                 {
                     await container.DeleteBlobIfExistsAsync(blob.Name, cancellationToken: ct);
                     deleted++;
@@ -203,7 +217,7 @@ public class AzureBlobStorageProvider : IStorageProvider
             }
 
             var container = GetContainerClient(config);
-            await container.ExistsAsync(ct);
+            await container.CreateIfNotExistsAsync(cancellationToken: ct);
             return Result.Success();
         }
         catch (Exception ex)

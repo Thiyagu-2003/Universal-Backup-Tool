@@ -187,7 +187,8 @@ public class GoogleDriveStorageProvider : IStorageProvider
 
         foreach (var part in parts)
         {
-            var query = $"mimeType = 'application/vnd.google-apps.folder' and name = '{part}' and '{parentId}' in parents and trashed = false";
+            var escaped = part.Replace("\\", "\\\\").Replace("'", "\\'");
+            var query = $"mimeType = 'application/vnd.google-apps.folder' and name = '{escaped}' and '{parentId}' in parents and trashed = false";
             var listReq = service.Files.List();
             listReq.Q = query;
             listReq.Fields = "files(id, name)";
@@ -217,6 +218,17 @@ public class GoogleDriveStorageProvider : IStorageProvider
         return parentId;
     }
 
+    private static bool IsBackupFile(string name) =>
+        name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".trn", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".ubenc", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".dump", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".db", StringComparison.OrdinalIgnoreCase);
+
     public async Task<Result<DestinationRunResult>> UploadAsync(
         AppConfig config,
         BackupJob job,
@@ -239,7 +251,7 @@ public class GoogleDriveStorageProvider : IStorageProvider
 
         try
         {
-            using var service = await CreateDriveServiceAsync(ct);
+            using var service = await CreateDriveServiceAsync(ct, config);
             if (service == null)
                 return Result<DestinationRunResult>.Failure("Google Drive authentication is missing or invalid.");
 
@@ -257,8 +269,12 @@ public class GoogleDriveStorageProvider : IStorageProvider
                 Parents = [parentFolderId]
             };
 
+            var contentType = fileInfo.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
+                ? "application/zip"
+                : "application/octet-stream";
+
             await using var stream = new FileStream(localFilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var uploadRequest = service.Files.Create(fileMetadata, stream, "application/zip");
+            var uploadRequest = service.Files.Create(fileMetadata, stream, contentType);
             uploadRequest.ChunkSize = ResumableUpload.MinimumChunkSize * 4; // 1 MB chunk
 
             uploadRequest.ProgressChanged += (p) =>
@@ -310,21 +326,49 @@ public class GoogleDriveStorageProvider : IStorageProvider
         var archives = new List<CloudArchiveItem>();
         try
         {
-            using var service = await CreateDriveServiceAsync(ct);
+            using var service = await CreateDriveServiceAsync(ct, config);
             if (service == null)
                 return Result<List<CloudArchiveItem>>.Failure("Google Drive authentication is missing or invalid.");
 
             var folderPath = folderPrefix ?? config.GDrive.TargetFolder;
-            var parentId = await EnsureFolderPathAsync(service, folderPath, ct);
+            var rootFolderId = await EnsureFolderPathAsync(service, folderPath, ct);
 
+            await CollectFilesRecursiveAsync(service, rootFolderId, folderPath, config.GDrive.AccountLabel, archives, ct);
+            return Result<List<CloudArchiveItem>>.Success(archives.OrderByDescending(a => a.LastModified).ToList());
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "[Google Drive] Failed to list archives: {Error}", ex.Message);
+            return Result<List<CloudArchiveItem>>.Failure($"Google Drive list error: {ex.Message}");
+        }
+    }
+
+    private async Task CollectFilesRecursiveAsync(
+        DriveService service,
+        string parentId,
+        string folderPath,
+        string accountLabel,
+        List<CloudArchiveItem> archives,
+        CancellationToken ct)
+    {
+        string? pageToken = null;
+        do
+        {
+            ct.ThrowIfCancellationRequested();
             var listReq = service.Files.List();
-            listReq.Q = $"'{parentId}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false";
-            listReq.Fields = "files(id, name, size, modifiedTime)";
+            listReq.Q = $"'{parentId}' in parents and trashed = false";
+            listReq.Fields = "nextPageToken, files(id, name, mimeType, size, modifiedTime)";
+            listReq.PageSize = 1000;
+            listReq.PageToken = pageToken;
 
             var response = await listReq.ExecuteAsync(ct);
             foreach (var file in response.Files)
             {
-                if (file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                if (file.MimeType == "application/vnd.google-apps.folder")
+                {
+                    await CollectFilesRecursiveAsync(service, file.Id, $"{folderPath.TrimEnd('/')}/{file.Name}", accountLabel, archives, ct);
+                }
+                else if (IsBackupFile(file.Name))
                 {
                     archives.Add(new CloudArchiveItem
                     {
@@ -334,18 +378,12 @@ public class GoogleDriveStorageProvider : IStorageProvider
                         CloudFolder = folderPath,
                         SizeBytes = file.Size ?? 0,
                         LastModified = file.ModifiedTimeDateTimeOffset?.UtcDateTime,
-                        ServerIpOrTag = config.GDrive.AccountLabel
+                        ServerIpOrTag = accountLabel
                     });
                 }
             }
-
-            return Result<List<CloudArchiveItem>>.Success(archives.OrderByDescending(a => a.LastModified).ToList());
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "[Google Drive] Failed to list archives: {Error}", ex.Message);
-            return Result<List<CloudArchiveItem>>.Failure($"Google Drive list error: {ex.Message}");
-        }
+            pageToken = response.NextPageToken;
+        } while (!string.IsNullOrEmpty(pageToken));
     }
 
     public async Task<Result> DownloadAsync(
@@ -357,7 +395,7 @@ public class GoogleDriveStorageProvider : IStorageProvider
     {
         try
         {
-            using var service = await CreateDriveServiceAsync(ct);
+            using var service = await CreateDriveServiceAsync(ct, config);
             if (service == null)
                 return Result.Failure("Google Drive service unavailable.");
 
@@ -401,28 +439,35 @@ public class GoogleDriveStorageProvider : IStorageProvider
 
         try
         {
-            using var service = await CreateDriveServiceAsync(ct);
+            using var service = await CreateDriveServiceAsync(ct, config);
             if (service == null) return Result<int>.Failure("Google Drive service unavailable.");
 
             var parentId = await EnsureFolderPathAsync(service, targetFolder, ct);
             var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
-
-            var listReq = service.Files.List();
-            listReq.Q = $"'{parentId}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false";
-            listReq.Fields = "files(id, name, createdTime)";
-
-            var response = await listReq.ExecuteAsync(ct);
             var deleted = 0;
+            string? pageToken = null;
 
-            foreach (var file in response.Files)
+            do
             {
-                if (file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                    file.CreatedTimeDateTimeOffset?.UtcDateTime < cutoff)
+                ct.ThrowIfCancellationRequested();
+                var listReq = service.Files.List();
+                listReq.Q = $"'{parentId}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false";
+                listReq.Fields = "nextPageToken, files(id, name, createdTime)";
+                listReq.PageSize = 1000;
+                listReq.PageToken = pageToken;
+
+                var response = await listReq.ExecuteAsync(ct);
+                foreach (var file in response.Files)
                 {
-                    await service.Files.Delete(file.Id).ExecuteAsync(ct);
-                    deleted++;
+                    if (file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                        file.CreatedTimeDateTimeOffset?.UtcDateTime < cutoff)
+                    {
+                        await service.Files.Delete(file.Id).ExecuteAsync(ct);
+                        deleted++;
+                    }
                 }
-            }
+                pageToken = response.NextPageToken;
+            } while (!string.IsNullOrEmpty(pageToken));
 
             Log.Information("[Google Drive] Pruned {Count} old backups in {Folder}", deleted, targetFolder);
             return Result<int>.Success(deleted);
@@ -438,7 +483,7 @@ public class GoogleDriveStorageProvider : IStorageProvider
     {
         try
         {
-            using var service = await CreateDriveServiceAsync(ct);
+            using var service = await CreateDriveServiceAsync(ct, config);
             if (service == null) return Result.Failure("Missing or invalid Google Drive credentials.");
 
             await service.Files.Delete(keyOrId).ExecuteAsync(ct);
@@ -455,7 +500,7 @@ public class GoogleDriveStorageProvider : IStorageProvider
     {
         try
         {
-            using var service = await CreateDriveServiceAsync(ct);
+            using var service = await CreateDriveServiceAsync(ct, config);
             if (service == null) return Result.Failure("Missing or invalid Google Drive credentials.");
 
             var listReq = service.Files.List();

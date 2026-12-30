@@ -61,4 +61,57 @@ public class LocalStorageProviderTests : StorageProviderContractTests
         Assert.False(File.Exists(oldFile));
         Assert.True(File.Exists(newFile));
     }
+
+    [Fact]
+    public async Task UploadAsync_MissingSourceFile_ReturnsFailure()
+    {
+        var provider = new LocalStorageProvider();
+        var config = CreateConfig();
+        var job = new BackupJob { Id = "missing", Name = "Missing" };
+
+        var res = await provider.UploadAsync(config, job, Path.Combine(TestDir, "does_not_exist.zip"));
+        Assert.True(res.IsFailure);
+    }
+
+    [Fact]
+    public async Task CleanupRetention_PreservesSqlBakAndTrnFiles()
+    {
+        var provider = new LocalStorageProvider();
+        var config = CreateConfig();
+
+        var oldBak = Path.Combine(_storageTargetDir, "Shop_FULL_20200101_000000.bak");
+        var oldTrn = Path.Combine(_storageTargetDir, "Shop_LOG_20200101_010000.trn");
+        var oldZip = Path.Combine(_storageTargetDir, "Folder_20200101_000000.zip");
+        await File.WriteAllTextAsync(oldBak, "bak");
+        await File.WriteAllTextAsync(oldTrn, "trn");
+        await File.WriteAllTextAsync(oldZip, "zip");
+        File.SetLastWriteTimeUtc(oldBak, DateTime.UtcNow.AddDays(-90));
+        File.SetLastWriteTimeUtc(oldTrn, DateTime.UtcNow.AddDays(-90));
+        File.SetLastWriteTimeUtc(oldZip, DateTime.UtcNow.AddDays(-90));
+
+        var cleanupRes = await provider.CleanupRetentionAsync(config, _storageTargetDir, 30);
+        Assert.True(cleanupRes.IsSuccess);
+        Assert.Equal(1, cleanupRes.Value);
+        Assert.True(File.Exists(oldBak));
+        Assert.True(File.Exists(oldTrn));
+        Assert.False(File.Exists(oldZip));
+    }
+
+    [Fact]
+    public async Task ListArchives_IncludesSqlAndDatabaseExtensions()
+    {
+        var provider = new LocalStorageProvider();
+        var config = CreateConfig();
+
+        foreach (var name in new[] { "a.zip", "b.bak", "c.trn", "d.ubenc", "e.sql", "f.dump", "g.gz", "h.sqlite", "i.db", "skip.txt" })
+        {
+            await File.WriteAllTextAsync(Path.Combine(_storageTargetDir, name), "data");
+        }
+
+        var list = await provider.ListArchivesAsync(config, _storageTargetDir);
+        Assert.True(list.IsSuccess);
+        Assert.Equal(9, list.Value.Count);
+        Assert.DoesNotContain(list.Value, x => x.DisplayName == "skip.txt");
+    }
 }
+

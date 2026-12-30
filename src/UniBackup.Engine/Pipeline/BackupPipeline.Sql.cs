@@ -44,7 +44,7 @@ public partial class BackupPipeline
             var db = included[i];
             var curBasePct = 5 + i * slice;
 
-            if (sql.DirectToUrl && ActiveProviders(config, job).All(p => p.Name == "s3") && string.IsNullOrEmpty(job.EncryptionPassphrase))
+            if (sql.DirectToUrl && ActiveProviders(config, job).All(p => p.Name.Equals("s3", StringComparison.OrdinalIgnoreCase)) && string.IsNullOrEmpty(job.EncryptionPassphrase))
             {
                 history.SqlDatabases.Add(await BackupOneDatabaseDirectToUrlAsync(
                     config, job, sql, db, requested, uploadedFiles, history, curBasePct, slice, report, ct));
@@ -65,8 +65,13 @@ public partial class BackupPipeline
                     .Concat(history.Destinations.Where(d => d.Status == "FAILED").Select(d => $"{d.Destination}: {d.ErrorMessage}")));
         }
 
-        // Apply chain-aware retention across active cloud destinations
-        foreach (var provider in ActiveProviders(config, job))
+        // Apply chain-aware retention only on cloud destinations that received a successful upload in this run
+        var succeededProviderNames = history.Destinations
+            .Where(d => d.Status == "SUCCESS")
+            .Select(d => d.Destination)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var provider in ActiveProviders(config, job).Where(p => succeededProviderNames.Contains(p.Name)))
         {
             try
             {
@@ -84,7 +89,7 @@ public partial class BackupPipeline
     {
         var retentionPolicy = job.Retention ?? new RetentionPolicy
         {
-            KeepDays = job.RetentionDaysOverride ?? (provider.Name == "s3" ? config.Aws.RetentionDays : config.GDrive.RetentionDays)
+            KeepDays = DestinationFolders.ResolveRetentionDays(provider.Name, config, job)
         };
 
         if (retentionPolicy.KeepDays <= 0 && !retentionPolicy.GfsEnabled) return;
@@ -123,7 +128,9 @@ public partial class BackupPipeline
             // Names have 1-second resolution. Never reuse a name that is already in the cloud: it would overwrite that
             // object and make the chain check above mistake this file for the uploaded one.
             var stamp = DateTime.Now;
-            while (uploadedFiles.Contains(SqlBackupFileName.Format(db, result.BackupType, stamp))) stamp = stamp.AddSeconds(1);
+            while (uploadedFiles.Contains(SqlBackupFileName.Format(db, result.BackupType, stamp)) ||
+                   uploadedFiles.Contains(SqlBackupFileName.Format(db, result.BackupType, stamp) + ".ubenc"))
+                stamp = stamp.AddSeconds(1);
             result.FileName = SqlBackupFileName.Format(db, result.BackupType, stamp);
             file = Path.Combine(stagingFolder, result.FileName);
 
@@ -159,7 +166,14 @@ public partial class BackupPipeline
                 result.FileName = Path.GetFileName(encryptedFile);
             }
 
-            var uploadTasks = ActiveProviders(config, job, result.BackupType).Select(async provider =>
+            var routedProviders = ActiveProviders(config, job, result.BackupType);
+            if (routedProviders.Count == 0)
+            {
+                result.Uploaded = false;
+                return Failed(result, $"No destinations routed for {result.BackupType} backups.");
+            }
+
+            var uploadTasks = routedProviders.Select(async provider =>
             {
                 var folder = $"{DestinationFolders.Resolve(provider.Name, config, job)}/{SqlBackupFileName.RemoteSubfolder(db, result.BackupType)}";
                 report("Uploading", basePct + slice * 0.7, $"{db}: uploading to {provider.Name.ToUpperInvariant()} in parallel");
@@ -168,7 +182,7 @@ public partial class BackupPipeline
             }).ToList();
 
             var uploadResults = await Task.WhenAll(uploadTasks);
-            var allUploaded = true;
+            var allUploaded = uploadResults.Length > 0;
             foreach (var (providerName, upload) in uploadResults)
             {
                 allUploaded &= upload.IsSuccess;

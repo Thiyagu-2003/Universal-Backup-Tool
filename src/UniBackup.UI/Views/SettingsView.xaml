@@ -1048,7 +1048,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="SFTP Host" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
-                                        <TextBox Text="{Binding Config.Sftp.Host, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="sftp.company.com" Margin="0,4,0,0"/>
+                                        <TextBox Text="{Binding Config.Sftp.Host, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="sftp.example.com" Margin="0,4,0,0"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Port" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
@@ -1093,7 +1093,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="FTP Host" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
-                                        <TextBox Text="{Binding Config.Ftp.Host, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="ftp.company.com" Margin="0,4,0,0"/>
+                                        <TextBox Text="{Binding Config.Ftp.Host, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="ftp.example.com" Margin="0,4,0,0"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Port" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
@@ -1131,7 +1131,7 @@
                                 </StackPanel>
 
                                 <TextBlock Text="WebDAV Server URL" FontWeight="SemiBold" FontSize="{StaticResource FontSizeFieldLabel}" Foreground="{DynamicResource BrushInkMuted}"/>
-                                <TextBox Text="{Binding Config.WebDav.ServerUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="https://webdav.nextcloud.company.com/remote.php/webdav" Margin="0,4,0,14"/>
+                                <TextBox Text="{Binding Config.WebDav.ServerUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInputMono}" Tag="https://webdav.example.com/remote.php/webdav" Margin="0,4,0,14"/>
 
                                 <Grid Margin="0,0,0,18">
                                     <Grid.ColumnDefinitions>

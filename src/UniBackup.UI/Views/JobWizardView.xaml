@@ -320,7 +320,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBox Text="{Binding SqlServer, UpdateSourceTrigger=PropertyChanged}"
-                                         Tag="e.g. localhost, .\SQL2022, 192.168.1.50"
+                                         Tag="e.g. localhost, .\SQL2022, db.example.com"
                                          Style="{StaticResource FieldInputMono}"/>
                                 <Button Grid.Column="2" Content="Test connection" Command="{Binding TestSqlConnectionCommand}"
                                         Style="{StaticResource BtnQuiet}" Height="38" Padding="18,0"/>

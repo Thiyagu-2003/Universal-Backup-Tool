@@ -129,6 +129,7 @@ public partial class BackupPipeline
         }
 
         string? stagedArchiveFile = null;
+        string? encryptedArchiveFile = null;
 
         try
         {
@@ -251,7 +252,19 @@ public partial class BackupPipeline
             }
 
             history.ArchiveSizeBytes = compressResult.Value;
-            Report("Uploading", 50, "Compression finished. Preparing cloud destinations...");
+
+            var fileToUpload = stagedArchiveFile;
+            if (!string.IsNullOrWhiteSpace(job.EncryptionPassphrase))
+            {
+                Report("Encrypting", 52, "Encrypting archive with AES-256-GCM...");
+                encryptedArchiveFile = stagedArchiveFile + ".ubenc";
+                await _encryption.EncryptFileAsync(stagedArchiveFile, encryptedArchiveFile, job.EncryptionPassphrase, ct);
+                fileToUpload = encryptedArchiveFile;
+                history.ArchiveName = Path.GetFileName(encryptedArchiveFile);
+                history.ArchiveSizeBytes = new FileInfo(encryptedArchiveFile).Length;
+            }
+
+            Report("Uploading", 55, "Archive ready. Preparing cloud destinations...");
 
             // 4. Upload to destinations
             var activeProviders = ActiveProviders(config, job);
@@ -271,20 +284,26 @@ public partial class BackupPipeline
             {
                 var uploadProgress = new Progress<(long uploaded, long total)>(u =>
                 {
-                    Report("Uploading", 75, $"Uploading to {provider.Name.ToUpperInvariant()}: {FormattingUtils.FormatBytes(u.uploaded)} / {FormattingUtils.FormatBytes(u.total)}", null, u.uploaded, u.total);
+                    var pct = u.total > 0 ? 60.0 + (u.uploaded / (double)u.total) * 30.0 : 75.0;
+                    Report("Uploading", pct, $"Uploading to {provider.Name.ToUpperInvariant()}: {FormattingUtils.FormatBytes(u.uploaded)} / {FormattingUtils.FormatBytes(u.total)}", null, u.uploaded, u.total);
                 });
 
-                var uploadResult = await UploadWithRetryAsync(provider, config, job, stagedArchiveFile, null, uploadProgress, ct);
+                var uploadResult = await UploadWithRetryAsync(provider, config, job, fileToUpload, null, uploadProgress, ct);
 
                 if (uploadResult.IsSuccess)
                 {
-                    var retentionDays = job.RetentionDaysOverride ??
-                                       (provider.Name == "s3" ? config.Aws.RetentionDays : config.GDrive.RetentionDays);
-
+                    var retentionDays = DestinationFolders.ResolveRetentionDays(provider.Name, config, job);
                     if (retentionDays > 0)
                     {
-                        var folder = DestinationFolders.Resolve(provider.Name, config, job);
-                        await provider.CleanupRetentionAsync(config, folder, retentionDays, ct);
+                        try
+                        {
+                            var folder = DestinationFolders.Resolve(provider.Name, config, job);
+                            await provider.CleanupRetentionAsync(config, folder, retentionDays, ct);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "[Retention] Cleanup failed on {Provider}: {Message}", provider.Name, ex.Message);
+                        }
                     }
                     return uploadResult.Value;
                 }
@@ -329,17 +348,32 @@ public partial class BackupPipeline
         }
         finally
         {
-            // 5. Clean up staged archive from temp folder
-            if (!string.IsNullOrEmpty(stagedArchiveFile) && File.Exists(stagedArchiveFile))
+            // 5. Clean up staged archive(s) from temp folder
+            if (config.Backup.CleanTempAfterBackup)
             {
-                try
+                if (!string.IsNullOrEmpty(encryptedArchiveFile) && File.Exists(encryptedArchiveFile))
                 {
-                    File.Delete(stagedArchiveFile);
-                    Log.Information("Cleaned up staging temp file: {Path}", stagedArchiveFile);
+                    try
+                    {
+                        File.Delete(encryptedArchiveFile);
+                        Log.Information("Cleaned up encrypted staging temp file: {Path}", encryptedArchiveFile);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "Could not delete temporary encrypted staging file: {Path}", encryptedArchiveFile);
+                    }
                 }
-                catch (Exception ex)
+                if (!string.IsNullOrEmpty(stagedArchiveFile) && File.Exists(stagedArchiveFile))
                 {
-                    Log.Warning(ex, "Could not delete temporary staging file: {Path}", stagedArchiveFile);
+                    try
+                    {
+                        File.Delete(stagedArchiveFile);
+                        Log.Information("Cleaned up staging temp file: {Path}", stagedArchiveFile);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "Could not delete temporary staging file: {Path}", stagedArchiveFile);
+                    }
                 }
             }
 
@@ -452,8 +486,15 @@ public partial class BackupPipeline
         var heartbeat = job.Heartbeat ?? (config.Heartbeat.Enabled ? config.Heartbeat : null);
         if (heartbeat != null && heartbeat.Enabled)
         {
-            var hbService = new HeartbeatService();
-            _ = hbService.PingAsync(heartbeat, history.Status == "SUCCESS", CancellationToken.None);
+            try
+            {
+                var hbService = new HeartbeatService();
+                await hbService.PingAsync(heartbeat, history.Status == "SUCCESS", CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Heartbeat ping failed for job {JobName}: {Message}", job.Name, ex.Message);
+            }
         }
 
         // Send notifications based on TriggerMatrix

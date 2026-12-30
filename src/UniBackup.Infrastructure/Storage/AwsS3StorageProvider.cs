@@ -77,10 +77,9 @@ public class AwsS3StorageProvider : IStorageProvider
             var (s3Client, _) = CreateClient(config);
             using (s3Client)
             {
-                var prefix = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
-
-                if (!prefix.EndsWith('/')) prefix += "/";
-                var key = $"{prefix}{fileInfo.Name}";
+                var rawPrefix = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
+                var prefix = rawPrefix.Replace('\\', '/').Trim('/');
+                var key = string.IsNullOrEmpty(prefix) ? fileInfo.Name : $"{prefix}/{fileInfo.Name}";
                 result.TargetLocation = $"s3://{config.Aws.BucketName}/{key}";
 
                 Log.Information("[AWS S3] Uploading {File} ({Size}) to {TargetLocation}...",
@@ -136,6 +135,17 @@ public class AwsS3StorageProvider : IStorageProvider
         }
     }
 
+    private static bool IsBackupFile(string key) =>
+        key.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".trn", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".ubenc", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".dump", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase) ||
+        key.EndsWith(".db", StringComparison.OrdinalIgnoreCase);
+
     public async Task<Result<List<CloudArchiveItem>>> ListArchivesAsync(
         AppConfig config,
         string? folderPrefix = null,
@@ -147,11 +157,12 @@ public class AwsS3StorageProvider : IStorageProvider
             var (s3Client, _) = CreateClient(config);
             using (s3Client)
             {
-                var prefix = folderPrefix ?? config.Aws.S3Prefix;
+                var rawPrefix = folderPrefix ?? config.Aws.S3Prefix ?? "";
+                var prefix = rawPrefix.Replace('\\', '/').Trim('/');
                 var request = new ListObjectsV2Request
                 {
                     BucketName = config.Aws.BucketName,
-                    Prefix = prefix
+                    Prefix = string.IsNullOrEmpty(prefix) ? null : prefix + "/"
                 };
 
                 ListObjectsV2Response response;
@@ -162,7 +173,7 @@ public class AwsS3StorageProvider : IStorageProvider
 
                     foreach (var obj in response.S3Objects)
                     {
-                        if (obj.Key.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        if (IsBackupFile(obj.Key))
                         {
                             archives.Add(new CloudArchiveItem
                             {
@@ -244,13 +255,14 @@ public class AwsS3StorageProvider : IStorageProvider
             using (s3Client)
             {
                 var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
-                var prefix = targetFolder;
-                if (!prefix.EndsWith('/')) prefix += "/";
+                var rawPrefix = targetFolder ?? "";
+                var prefix = rawPrefix.Replace('\\', '/').Trim('/');
+                var listPrefix = string.IsNullOrEmpty(prefix) ? null : prefix + "/";
 
                 var request = new ListObjectsV2Request
                 {
                     BucketName = config.Aws.BucketName,
-                    Prefix = prefix
+                    Prefix = listPrefix
                 };
 
                 var toDelete = new List<KeyVersion>();
@@ -274,16 +286,19 @@ public class AwsS3StorageProvider : IStorageProvider
                 if (toDelete.Count > 0)
                 {
                     Log.Information("[AWS S3] Pruning {Count} archives older than {Days} days under {Prefix}",
-                        toDelete.Count, retentionDays, prefix);
+                        toDelete.Count, retentionDays, listPrefix ?? "(root)");
 
-                    var deleteRequest = new DeleteObjectsRequest
+                    foreach (var chunk in toDelete.Chunk(1000))
                     {
-                        BucketName = config.Aws.BucketName,
-                        Objects = toDelete
-                    };
+                        var deleteRequest = new DeleteObjectsRequest
+                        {
+                            BucketName = config.Aws.BucketName,
+                            Objects = chunk.ToList()
+                        };
 
-                    var deleteResponse = await s3Client.DeleteObjectsAsync(deleteRequest, ct);
-                    deletedCount = deleteResponse.DeletedObjects.Count;
+                        var deleteResponse = await s3Client.DeleteObjectsAsync(deleteRequest, ct);
+                        deletedCount += deleteResponse.DeletedObjects.Count;
+                    }
                 }
 
                 return Result<int>.Success(deletedCount);
@@ -328,10 +343,11 @@ public class AwsS3StorageProvider : IStorageProvider
                 var cutoff = DateTime.UtcNow - maxAge;
                 var aborted = 0;
                 var listReq = new ListMultipartUploadsRequest { BucketName = config.Aws.BucketName };
+                ListMultipartUploadsResponse resp;
                 do
                 {
                     ct.ThrowIfCancellationRequested();
-                    var resp = await s3Client.ListMultipartUploadsAsync(listReq, ct);
+                    resp = await s3Client.ListMultipartUploadsAsync(listReq, ct);
                     foreach (var u in resp.MultipartUploads)
                     {
                         if (u.Initiated < cutoff)
@@ -347,7 +363,7 @@ public class AwsS3StorageProvider : IStorageProvider
                     }
                     listReq.KeyMarker = resp.NextKeyMarker;
                     listReq.UploadIdMarker = resp.NextUploadIdMarker;
-                } while (listReq.KeyMarker != null);
+                } while (resp.IsTruncated);
 
                 return Result<int>.Success(aborted);
             }
@@ -361,6 +377,9 @@ public class AwsS3StorageProvider : IStorageProvider
 
     public async Task<Result> ValidateConnectionAsync(AppConfig config, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(config.Aws.BucketName))
+            return Result.Failure("AWS S3 bucket name is empty.");
+
         try
         {
             var (s3Client, _) = CreateClient(config);
@@ -375,18 +394,27 @@ public class AwsS3StorageProvider : IStorageProvider
 
                 // Probe test file creation and deletion
                 var probeKey = $"probe_{Guid.NewGuid():N}.tmp";
-                await s3Client.PutObjectAsync(new PutObjectRequest
+                try
                 {
-                    BucketName = config.Aws.BucketName,
-                    Key = probeKey,
-                    ContentBody = "probe"
-                }, ct);
-
-                await s3Client.DeleteObjectAsync(new DeleteObjectRequest
+                    await s3Client.PutObjectAsync(new PutObjectRequest
+                    {
+                        BucketName = config.Aws.BucketName,
+                        Key = probeKey,
+                        ContentBody = "probe"
+                    }, ct);
+                }
+                finally
                 {
-                    BucketName = config.Aws.BucketName,
-                    Key = probeKey
-                }, ct);
+                    try
+                    {
+                        await s3Client.DeleteObjectAsync(new DeleteObjectRequest
+                        {
+                            BucketName = config.Aws.BucketName,
+                            Key = probeKey
+                        }, CancellationToken.None);
+                    }
+                    catch { }
+                }
 
                 return Result.Success();
             }

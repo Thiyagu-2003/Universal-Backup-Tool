@@ -125,4 +125,36 @@ public class SqlRetentionPlannerTests
         Assert.Empty(plan.Deletions);
         Assert.Contains(plan.Retentions, r => r.Item.KeyOrId == "k_monthly_full" && r.Reason == "KeepGfsMonthly");
     }
+
+    [Fact]
+    public void Plan_GFS_KeepWeeklies_OrdersNumericallyAcrossWeeksAndYears()
+    {
+        var now = new DateTime(2026, 6, 1, 12, 0, 0);
+        var items = new List<CloudArchiveItem>
+        {
+            // Week 9 of 2026 (Feb 25) - string key "9_2026" used to falsely outrank "10_2026" and "11_2026"
+            new() { DisplayName = "Shop_FULL_20260225_020000.bak", KeyOrId = "k_w09", LastModified = now.AddDays(-96) },
+            // Week 10 of 2026 (Mar 4)
+            new() { DisplayName = "Shop_FULL_20260304_020000.bak", KeyOrId = "k_w10", LastModified = now.AddDays(-89) },
+            // Week 11 of 2026 (Mar 11)
+            new() { DisplayName = "Shop_FULL_20260311_020000.bak", KeyOrId = "k_w11", LastModified = now.AddDays(-82) },
+            // Current anchor within keep window
+            new() { DisplayName = "Shop_FULL_20260528_020000.bak", KeyOrId = "k_current", LastModified = now.AddDays(-4) }
+        };
+
+        var policy = new RetentionPolicy
+        {
+            KeepDays = 7,
+            GfsEnabled = true,
+            GfsKeepWeeklies = 3, // keeps current + w11 + w10; w09 must be deleted
+            GfsKeepMonthlies = 0
+        };
+
+        var plan = SqlRetentionPlanner.Plan(items, policy, now);
+
+        Assert.Contains(plan.Retentions, r => r.Item.KeyOrId == "k_w11" && r.Reason == "KeepGfsWeekly");
+        Assert.Contains(plan.Retentions, r => r.Item.KeyOrId == "k_w10" && r.Reason == "KeepGfsWeekly");
+        Assert.Contains(plan.Deletions, d => d.Item.KeyOrId == "k_w09");
+    }
 }
+

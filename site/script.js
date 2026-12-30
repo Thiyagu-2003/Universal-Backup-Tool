@@ -234,7 +234,7 @@ Get-FileHash .\\UniBackup.exe -Algorithm SHA256`,
 
 <span class="c-comment"># Verify SHA-256 integrity before first launch</span>
 <span class="c-cmd">Get-FileHash</span> .\\UniBackup.exe <span class="c-flag">-Algorithm</span> SHA256
-<span class="c-ok">429F953EBC77FE576DCE1B29E6C6DC280EF30E18692919A576177CBE4F5746ED</span>`
+<span class="c-ok">BEE8649E829A96661ECC128DB976CCC2DE97D183EFBAD5698635DFA6E02ACB66</span>`
     }
   };
 
@@ -311,7 +311,7 @@ Get-FileHash .\\UniBackup.exe -Algorithm SHA256`,
 
   document.querySelectorAll(".js-download").forEach((link) => {
     link.addEventListener("click", () => {
-      showToast("Downloading UniBackup.exe (90.9 MB)...");
+      showToast("Downloading UniBackup.exe (90.8 MB)...");
     });
   });
 

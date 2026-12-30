@@ -44,8 +44,36 @@ public class WebDavStorageProvider : IStorageProvider
     private string BuildUrl(AppConfig config, string path)
     {
         var baseUri = config.WebDav.ServerUrl.TrimEnd('/');
-        var cleanPath = path.TrimStart('/');
-        return $"{baseUri}/{cleanPath}";
+        var cleanPath = path.Replace('\\', '/').TrimStart('/');
+        return string.IsNullOrEmpty(cleanPath) ? baseUri : $"{baseUri}/{cleanPath}";
+    }
+
+    private string ResolveItemUrl(AppConfig config, string keyOrId)
+    {
+        if (keyOrId.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return keyOrId;
+
+        if (keyOrId.StartsWith("/") && Uri.TryCreate(config.WebDav.ServerUrl, UriKind.Absolute, out var baseUri))
+            return new Uri(baseUri.GetLeftPart(UriPartial.Authority)).ToString().TrimEnd('/') + keyOrId;
+
+        return BuildUrl(config, keyOrId);
+    }
+
+    private async Task EnsureRemoteFolderAsync(HttpClient client, AppConfig config, string folder, CancellationToken ct)
+    {
+        var parts = folder.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var current = "";
+        foreach (var part in parts)
+        {
+            current = string.IsNullOrEmpty(current) ? part : $"{current}/{part}";
+            var url = BuildUrl(config, current);
+            try
+            {
+                using var req = new HttpRequestMessage(new HttpMethod("MKCOL"), url);
+                await client.SendAsync(req, ct);
+            }
+            catch { /* Ignore if already exists or server disallows MKCOL */ }
+        }
     }
 
     public async Task<Result<DestinationRunResult>> UploadAsync(
@@ -62,9 +90,15 @@ public class WebDavStorageProvider : IStorageProvider
             Status = "FAILED"
         };
 
+        if (!File.Exists(localFilePath))
+            return Result<DestinationRunResult>.Failure($"Archive file does not exist: {localFilePath}");
+
+        if (string.IsNullOrWhiteSpace(config.WebDav.ServerUrl))
+            return Result<DestinationRunResult>.Failure("WebDAV server URL is not configured.");
+
         var fileName = Path.GetFileName(localFilePath);
-        var folder = targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job);
-        var remotePath = $"{folder.TrimEnd('/')}/{fileName}";
+        var folder = (targetFolderOverride ?? DestinationFolders.Resolve(Name, config, job)).Replace('\\', '/').Trim('/');
+        var remotePath = string.IsNullOrEmpty(folder) ? fileName : $"{folder}/{fileName}";
         var url = BuildUrl(config, remotePath);
 
         var sw = Stopwatch.StartNew();
@@ -72,6 +106,11 @@ public class WebDavStorageProvider : IStorageProvider
 
         try
         {
+            if (!string.IsNullOrEmpty(folder))
+            {
+                await EnsureRemoteFolderAsync(client, config, folder, ct);
+            }
+
             var fi = new FileInfo(localFilePath);
             var totalBytes = fi.Length;
 
@@ -89,6 +128,7 @@ public class WebDavStorageProvider : IStorageProvider
                 result.DurationSeconds = sw.Elapsed.TotalSeconds;
                 result.TargetLocation = url;
 
+                progress?.Report((totalBytes, totalBytes));
                 Log.Information("[WebDAV] Uploaded {File} ({Bytes:N0} bytes) to {Url} in {Duration:F1}s",
                     fileName, totalBytes, url, sw.Elapsed.TotalSeconds);
 
@@ -112,6 +152,9 @@ public class WebDavStorageProvider : IStorageProvider
         string? folderPrefix = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(config.WebDav.ServerUrl))
+            return Result<List<CloudArchiveItem>>.Failure("WebDAV server URL is not configured.");
+
         var items = new List<CloudArchiveItem>();
         var folder = folderPrefix ?? config.WebDav.RemoteFolder;
         var url = BuildUrl(config, folder);
@@ -123,9 +166,14 @@ public class WebDavStorageProvider : IStorageProvider
             req.Headers.Add("Depth", "1");
             var res = await client.SendAsync(req, ct);
 
-            if (!res.IsSuccessStatusCode)
+            if (res.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 return Result<List<CloudArchiveItem>>.Success(items);
+            }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                return Result<List<CloudArchiveItem>>.Failure($"WebDAV list failed with status: {res.StatusCode}");
             }
 
             var xml = await res.Content.ReadAsStringAsync(ct);
@@ -143,7 +191,11 @@ public class WebDavStorageProvider : IStorageProvider
 
                 var contentLength = (long?)prop?.Element(d + "getcontentlength") ?? 0;
                 var lastModifiedStr = (string?)prop?.Element(d + "getlastmodified");
-                DateTime lastMod = DateTime.TryParse(lastModifiedStr, out var parsed) ? parsed.ToUniversalTime() : DateTime.UtcNow;
+                DateTime lastMod = DateTime.TryParse(
+                    lastModifiedStr,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+                    out var parsed) ? parsed : DateTime.UtcNow;
 
                 var displayName = Path.GetFileName(Uri.UnescapeDataString(href).TrimEnd('/'));
                 if (string.IsNullOrEmpty(displayName)) continue;
@@ -177,7 +229,7 @@ public class WebDavStorageProvider : IStorageProvider
         using var client = CreateClient(config);
         try
         {
-            var url = keyOrId.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? keyOrId : BuildUrl(config, keyOrId);
+            var url = ResolveItemUrl(config, keyOrId);
             var res = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!res.IsSuccessStatusCode) return Result.Failure($"WebDAV download failed: {res.StatusCode}");
 
@@ -201,9 +253,11 @@ public class WebDavStorageProvider : IStorageProvider
         using var client = CreateClient(config);
         try
         {
-            var url = keyOrId.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? keyOrId : BuildUrl(config, keyOrId);
+            var url = ResolveItemUrl(config, keyOrId);
             var res = await client.DeleteAsync(url, ct);
-            return res.IsSuccessStatusCode ? Result.Success() : Result.Failure($"WebDAV delete failed: {res.StatusCode}");
+            return (res.IsSuccessStatusCode || res.StatusCode == System.Net.HttpStatusCode.NotFound)
+                ? Result.Success()
+                : Result.Failure($"WebDAV delete failed: {res.StatusCode}");
         }
         catch (Exception ex)
         {
@@ -211,17 +265,43 @@ public class WebDavStorageProvider : IStorageProvider
         }
     }
 
-    public Task<Result<int>> CleanupRetentionAsync(
+    public async Task<Result<int>> CleanupRetentionAsync(
         AppConfig config,
         string targetFolder,
         int retentionDays,
         CancellationToken ct = default)
     {
-        return Task.FromResult(Result<int>.Success(0));
+        if (retentionDays <= 0) return Result<int>.Success(0);
+
+        var listRes = await ListArchivesAsync(config, targetFolder, ct);
+        if (listRes.IsFailure) return Result<int>.Failure(listRes.Error ?? "WebDAV list failed");
+
+        var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
+        var deletedCount = 0;
+
+        foreach (var item in listRes.Value)
+        {
+            if (item.DisplayName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                item.LastModified.HasValue &&
+                item.LastModified.Value < cutoff)
+            {
+                var delRes = await DeleteAsync(config, item.KeyOrId, ct);
+                if (delRes.IsSuccess)
+                {
+                    deletedCount++;
+                    Log.Information("[WebDAV] Pruned expired backup: {Name}", item.DisplayName);
+                }
+            }
+        }
+
+        return Result<int>.Success(deletedCount);
     }
 
     public async Task<Result> ValidateConnectionAsync(AppConfig config, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(config.WebDav.ServerUrl))
+            return Result.Failure("WebDAV server URL is empty.");
+
         using var client = CreateClient(config);
         try
         {

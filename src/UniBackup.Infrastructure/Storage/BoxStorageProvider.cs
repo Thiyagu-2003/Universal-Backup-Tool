@@ -128,24 +128,31 @@ public class BoxStorageProvider : IStorageProvider
         var folderId = folderPrefix ?? config.Box.FolderId;
         if (string.IsNullOrWhiteSpace(folderId)) folderId = "0";
 
-        var url = $"https://api.box.com/2.0/folders/{folderId}/items?fields=id,name,size,modified_at,type";
+        const int limit = 1000;
+        var offset = 0;
+        var items = new List<CloudArchiveItem>();
 
         try
         {
-            var response = await client.GetAsync(url, ct);
-            if (!response.IsSuccessStatusCode)
+            while (true)
             {
-                var err = await response.Content.ReadAsStringAsync(ct);
-                return Result<List<CloudArchiveItem>>.Failure($"Box list failed: {err}");
-            }
+                ct.ThrowIfCancellationRequested();
+                var url = $"https://api.box.com/2.0/folders/{folderId}/items?fields=id,name,size,modified_at,type&limit={limit}&offset={offset}";
+                var response = await client.GetAsync(url, ct);
+                if (!response.IsSuccessStatusCode)
+                {
+                    if (items.Count > 0) break;
+                    var err = await response.Content.ReadAsStringAsync(ct);
+                    return Result<List<CloudArchiveItem>>.Failure($"Box list failed: {err}");
+                }
 
-            var json = await response.Content.ReadAsStringAsync(ct);
-            var doc = JsonNode.Parse(json);
-            var entries = doc?["entries"]?.AsArray();
-            var items = new List<CloudArchiveItem>();
+                var json = await response.Content.ReadAsStringAsync(ct);
+                var doc = JsonNode.Parse(json);
+                var entries = doc?["entries"]?.AsArray();
+                var totalCount = doc?["total_count"]?.GetValue<int>() ?? 0;
 
-            if (entries != null)
-            {
+                if (entries == null || entries.Count == 0) break;
+
                 foreach (var entry in entries)
                 {
                     var type = entry?["type"]?.GetValue<string>();
@@ -155,7 +162,11 @@ public class BoxStorageProvider : IStorageProvider
                         var id = entry?["id"]?.GetValue<string>() ?? name;
                         var size = entry?["size"]?.GetValue<long>() ?? 0;
                         var modifiedStr = entry?["modified_at"]?.GetValue<string>();
-                        DateTime? modified = DateTime.TryParse(modifiedStr, out var dt) ? dt : null;
+                        DateTime? modified = DateTime.TryParse(
+                            modifiedStr,
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+                            out var dt) ? dt : null;
 
                         items.Add(new CloudArchiveItem
                         {
@@ -168,6 +179,9 @@ public class BoxStorageProvider : IStorageProvider
                         });
                     }
                 }
+
+                offset += entries.Count;
+                if (offset >= totalCount) break;
             }
 
             return Result<List<CloudArchiveItem>>.Success(items);
@@ -255,7 +269,9 @@ public class BoxStorageProvider : IStorageProvider
 
         foreach (var item in listRes.Value)
         {
-            if (item.LastModified.HasValue && item.LastModified.Value < cutoff)
+            if (item.DisplayName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                item.LastModified.HasValue &&
+                item.LastModified.Value < cutoff)
             {
                 var delRes = await DeleteAsync(config, item.KeyOrId, ct);
                 if (delRes.IsSuccess)

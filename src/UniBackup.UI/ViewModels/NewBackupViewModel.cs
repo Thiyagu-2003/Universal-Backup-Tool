@@ -996,12 +996,20 @@ public partial class NewBackupViewModel : ObservableObject
                 var existingIndex = jobs.FindIndex(j => j.Id == EditingJobId);
                 if (existingIndex >= 0)
                 {
-                    job.Pinned = jobs[existingIndex].Pinned;
-                    job.Enabled = jobs[existingIndex].Enabled;
-                    job.LastRunTime = jobs[existingIndex].LastRunTime;
-                    job.LastRunStatus = jobs[existingIndex].LastRunStatus;
-                    job.LastRunSizeBytes = jobs[existingIndex].LastRunSizeBytes;
-                    job.LastRunDurationSeconds = jobs[existingIndex].LastRunDurationSeconds;
+                    var existing = jobs[existingIndex];
+                    job.Pinned = existing.Pinned;
+                    job.Enabled = existing.Enabled;
+                    job.LastRunTime = existing.LastRunTime;
+                    job.LastRunStatus = existing.LastRunStatus;
+                    job.LastRunSizeBytes = existing.LastRunSizeBytes;
+                    job.LastRunDurationSeconds = existing.LastRunDurationSeconds;
+                    job.DestinationRouting = existing.DestinationRouting;
+                    job.TriggerMatrix = existing.TriggerMatrix;
+                    job.Heartbeat = existing.Heartbeat;
+                    job.RpoMinutes = existing.RpoMinutes;
+                    job.PreScript = existing.PreScript;
+                    job.PostScript = existing.PostScript;
+                    job.RunAsUser = existing.RunAsUser;
                     jobs[existingIndex] = job;
                 }
                 else
