@@ -25,7 +25,7 @@ public class CryptoTests
         var raw = "super_secret_password_123";
         var sealedVal = _crypto.Seal(raw);
 
-        Assert.StartsWith("enc:", sealedVal);
+        Assert.StartsWith(CredentialProtector.AesGcmPrefix, sealedVal);
 
         var unsealed = _crypto.Unseal(sealedVal);
         Assert.Equal(raw, unsealed);
@@ -33,6 +33,32 @@ public class CryptoTests
         // Sealing already-sealed value should be idempotent
         var resealed = _crypto.Seal(sealedVal);
         Assert.Equal(sealedVal, resealed);
+
+        // Re-sealing raw plaintext produces a distinct ciphertext (random DEK + nonce)
+        var sealedAgain = _crypto.Seal(raw);
+        Assert.NotEqual(sealedVal, sealedAgain);
+        Assert.Equal(raw, _crypto.Unseal(sealedAgain));
+    }
+
+    [Fact]
+    public void Test_Unseal_DetectsTamperedAesGcmCiphertext()
+    {
+        var sealedVal = _crypto.Seal("sensitive-token-value");
+        var bytes = Convert.FromBase64String(sealedVal[CredentialProtector.AesGcmPrefix.Length..]);
+        bytes[^1] ^= 0xFF; // flip last ciphertext byte
+        var tampered = CredentialProtector.AesGcmPrefix + Convert.ToBase64String(bytes);
+
+        Assert.Equal("", _crypto.Unseal(tampered));
+    }
+
+    [Fact]
+    public void Test_Unseal_Legacy_EncPrefix_ReadOnlyFallback()
+    {
+        const string legacySealed = "enc:r/bx3da6fyY8lzDvytGM1A==";
+        Assert.Equal("adminups", _crypto.Unseal(legacySealed));
+
+        // Legacy enc: value is left untouched when passed to Seal directly
+        Assert.Equal(legacySealed, _crypto.Seal(legacySealed));
     }
 
     [Fact]

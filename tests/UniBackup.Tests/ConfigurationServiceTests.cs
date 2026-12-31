@@ -36,12 +36,12 @@ public class ConfigurationServiceTests : IDisposable
         var saveResult = await _configService.SaveConfigAsync(cfg, configPath);
         Assert.True(saveResult.IsSuccess);
 
-        // 2. Inspect raw file: secrets must be sealed with "enc:"
+        // 2. Inspect raw file: secrets must be sealed with "aesgcm:"
         var rawJson = await File.ReadAllTextAsync(configPath);
         Assert.DoesNotContain("AKIA1234567890EXAMPLE", rawJson);
         Assert.DoesNotContain("secret_key_value_xyz", rawJson);
         Assert.DoesNotContain("my_email_pass_123", rawJson);
-        Assert.Contains("enc:", rawJson);
+        Assert.Contains("aesgcm:", rawJson);
 
         // 3. Load config: secrets must be decrypted in memory
         var loaded = await _configService.LoadConfigAsync(configPath);

@@ -392,6 +392,7 @@ public partial class IisSitesViewModel : ObservableObject
             try
             {
                 using var mgr = new ServerManager();
+                _ = mgr.Sites.Count; // Force IIS configuration access up front so unavailable/unauthorized IIS hits the outer fallback
                 bool changesMade = false;
 
                 foreach (var siteVm in selected)

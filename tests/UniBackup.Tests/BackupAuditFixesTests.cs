@@ -40,6 +40,28 @@ public class BackupAuditFixesTests : IDisposable
     }
 
     [Fact]
+    public void CredentialProtector_SealsAndUnseals_ProxyPassword()
+    {
+        var crypto = new CredentialProtector();
+        var config = new AppConfig
+        {
+            Proxy = new ProxySettings
+            {
+                Enabled = true,
+                ProxyUrl = "http://proxy.example.com:8080",
+                Password = "test-proxy-password"
+            }
+        };
+
+        crypto.SealConfig(config);
+        Assert.NotEqual("test-proxy-password", config.Proxy.Password);
+        Assert.StartsWith(CredentialProtector.AesGcmPrefix, config.Proxy.Password);
+
+        crypto.UnsealConfig(config);
+        Assert.Equal("test-proxy-password", config.Proxy.Password);
+    }
+
+    [Fact]
     public async Task Providers_ValidateRequiredConfigAndMissingFiles()
     {
         var missingFile = Path.Combine(_tempDir, "missing.zip");

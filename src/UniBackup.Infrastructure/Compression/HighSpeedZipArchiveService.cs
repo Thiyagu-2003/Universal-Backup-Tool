@@ -145,63 +145,67 @@ public class HighSpeedZipArchiveService : IArchiveService
         if (!File.Exists(zipFilePath))
             return Result.Failure($"Archive file not found: {zipFilePath}");
 
-        try
+        return await Task.Run(() =>
         {
-            var targetDir = destinationPath;
-            if (writeMode.Equals("safe", StringComparison.OrdinalIgnoreCase))
+            try
             {
-                var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                targetDir = Path.Combine(destinationPath, $"Restore_{timestamp}");
-            }
-
-            Directory.CreateDirectory(targetDir);
-
-            using var zip = ZipFile.OpenRead(zipFilePath);
-            var totalCount = zip.Entries.Count;
-            var extractedCount = 0;
-
-            foreach (var entry in zip.Entries)
-            {
-                ct.ThrowIfCancellationRequested();
-
-                var destFileName = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
-                // Directory traversal vulnerability defense
-                if (!destFileName.StartsWith(Path.GetFullPath(targetDir), StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                progress?.Report((extractedCount, totalCount, entry.FullName));
-
-                if (string.IsNullOrEmpty(entry.Name))
+                var targetDir = destinationPath;
+                if (writeMode.Equals("safe", StringComparison.OrdinalIgnoreCase))
                 {
-                    Directory.CreateDirectory(destFileName);
-                    continue;
+                    var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                    targetDir = Path.Combine(destinationPath, $"Restore_{timestamp}");
                 }
 
-                var parentDir = Path.GetDirectoryName(destFileName);
-                if (!string.IsNullOrEmpty(parentDir))
-                    Directory.CreateDirectory(parentDir);
+                Directory.CreateDirectory(targetDir);
+                var fullTargetDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir)) + Path.DirectorySeparatorChar;
 
-                if (File.Exists(destFileName))
+                using var zip = ZipFile.OpenRead(zipFilePath);
+                var totalCount = zip.Entries.Count;
+                var extractedCount = 0;
+
+                foreach (var entry in zip.Entries)
                 {
-                    if (writeMode.Equals("missing", StringComparison.OrdinalIgnoreCase))
+                    ct.ThrowIfCancellationRequested();
+
+                    var destFileName = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
+                    // Directory traversal (Zip Slip) defense including sibling-prefix bypass
+                    if (!destFileName.StartsWith(fullTargetDir, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    progress?.Report((extractedCount, totalCount, entry.FullName));
+
+                    if (string.IsNullOrEmpty(entry.Name))
                     {
-                        extractedCount++;
-                        continue; // Skip existing file
+                        Directory.CreateDirectory(destFileName);
+                        continue;
                     }
+
+                    var parentDir = Path.GetDirectoryName(destFileName);
+                    if (!string.IsNullOrEmpty(parentDir))
+                        Directory.CreateDirectory(parentDir);
+
+                    if (File.Exists(destFileName))
+                    {
+                        if (writeMode.Equals("missing", StringComparison.OrdinalIgnoreCase))
+                        {
+                            extractedCount++;
+                            continue; // Skip existing file
+                        }
+                    }
+
+                    entry.ExtractToFile(destFileName, overwrite: true);
+                    extractedCount++;
+                    progress?.Report((extractedCount, totalCount, entry.FullName));
                 }
 
-                entry.ExtractToFile(destFileName, overwrite: true);
-                extractedCount++;
-                progress?.Report((extractedCount, totalCount, entry.FullName));
+                Log.Information("Extracted {Count} entries to {TargetDir}", extractedCount, targetDir);
+                return Result.Success();
             }
-
-            Log.Information("Extracted {Count} entries to {TargetDir}", extractedCount, targetDir);
-            return Result.Success();
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to extract zip archive: {Path}", zipFilePath);
-            return Result.Failure($"Extraction error: {ex.Message}");
-        }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to extract zip archive: {Path}", zipFilePath);
+                return Result.Failure($"Extraction error: {ex.Message}");
+            }
+        }, ct);
     }
 }
