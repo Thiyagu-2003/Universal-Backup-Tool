@@ -12,6 +12,7 @@
 [Bb]uild/
 [Oo]ut/
 publish/
+site/downloads/UniBackup.exe
 Generated_Code/
 TestResults/
 *.suo

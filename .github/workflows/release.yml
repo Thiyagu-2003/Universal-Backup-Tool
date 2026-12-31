@@ -1,0 +1,132 @@
+name: Build, Tag & Publish GitHub Release
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - "modules/**"
+      - "Directory.Build.props"
+      - "UniBackup.slnx"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+    inputs:
+      version_bump:
+        description: "Version bump type (patch, minor, major)"
+        required: false
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "release"
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Check if HEAD is already tagged
+        id: check_tag
+        shell: pwsh
+        run: |
+          $existing = git tag --points-at HEAD | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' }
+          if ($existing -and "${{ github.event_name }}" -eq "push") {
+            Write-Host "HEAD already tagged as $($existing -join ', '). Skipping duplicate release."
+            "skip=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "skip=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Compute next semantic version tag
+        if: steps.check_tag.outputs.skip != 'true'
+        id: version
+        shell: pwsh
+        run: |
+          git fetch --tags --force
+          $latestTag = git tag --list "v*" | Where-Object { $_ -match '^v(\d+)\.(\d+)\.(\d+)$' } | Sort-Object { [version]($_ -replace '^v','') } -Descending | Select-Object -First 1
+          if (-not $latestTag) {
+            $major = 1; $minor = 0; $patch = 0
+          } else {
+            $ver = [version]($latestTag -replace '^v','')
+            $major = $ver.Major; $minor = $ver.Minor; $patch = $ver.Build
+            $bump = "${{ inputs.version_bump }}"
+            if (-not $bump) { $bump = "patch" }
+            switch ($bump) {
+              "major" { $major++; $minor = 0; $patch = 0 }
+              "minor" { $minor++; $patch = 0 }
+              default { $patch++ }
+            }
+          }
+          $nextVersion = "$major.$minor.$patch"
+          $nextTag = "v$nextVersion"
+          Write-Host "Latest tag: $latestTag -> Next tag: $nextTag"
+          "version=$nextVersion" >> $env:GITHUB_OUTPUT
+          "tag=$nextTag" >> $env:GITHUB_OUTPUT
+
+      - name: Run unit tests
+        if: steps.check_tag.outputs.skip != 'true'
+        run: dotnet test UniBackup.slnx -c Release --verbosity minimal
+
+      - name: Publish self-contained single-file UniBackup.exe
+        if: steps.check_tag.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          $out = "dist\UniBackup_Release"
+          if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+          New-Item -ItemType Directory -Force $out | Out-Null
+
+          dotnet publish src\UniBackup.UI\UniBackup.UI.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:Version=$v `
+            -p:AssemblyVersion="$v.0" `
+            -p:FileVersion="$v.0" `
+            -p:InformationalVersion=$v `
+            -o $out
+
+          if (-not (Test-Path "$out\UniBackup.exe")) {
+            throw "Published UniBackup.exe not found!"
+          }
+
+          $hash = (Get-FileHash "$out\UniBackup.exe" -Algorithm SHA256).Hash
+          "$hash  UniBackup.exe" | Set-Content -Encoding ASCII "$out\SHA256SUMS.txt"
+          Write-Host "SHA256: $hash"
+
+      - name: Tag commit and publish GitHub Release
+        if: steps.check_tag.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a $tag -m "Release $tag"
+          git push origin $tag
+
+          gh release create $tag `
+            "dist\UniBackup_Release\UniBackup.exe" `
+            "dist\UniBackup_Release\SHA256SUMS.txt" `
+            --title "UniBackup Pro $tag" `
+            --generate-notes `
+            --latest
