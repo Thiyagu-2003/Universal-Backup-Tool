@@ -309,11 +309,78 @@ Get-FileHash .\\UniBackup.exe -Algorithm SHA256`,
     });
   }
 
+  let latestReleaseSizeLabel = "90.9 MB";
+
   document.querySelectorAll(".js-download").forEach((link) => {
     link.addEventListener("click", () => {
-      showToast("Downloading UniBackup.exe (90.9 MB)...");
+      showToast(`Downloading UniBackup.exe (${latestReleaseSizeLabel})...`);
     });
   });
+
+  async function syncLatestRelease() {
+    try {
+      const res = await fetch(
+        "https://api.github.com/repos/Thiyagu-2003/Universal-Backup-Tool/releases/latest",
+        { headers: { Accept: "application/vnd.github+json" } }
+      );
+      if (!res.ok) return;
+      const release = await res.json();
+      const assets = Array.isArray(release.assets) ? release.assets : [];
+      const exeAsset = assets.find((a) => a.name === "UniBackup.exe");
+
+      if (release.tag_name) {
+        const relEl = document.getElementById("artifactRelease");
+        if (relEl) relEl.textContent = `${release.tag_name} (Latest)`;
+      }
+
+      if (release.published_at) {
+        const dateEl = document.getElementById("artifactDate");
+        if (dateEl) dateEl.textContent = release.published_at.slice(0, 10);
+      }
+
+      if (exeAsset && typeof exeAsset.size === "number") {
+        const mb = (exeAsset.size / (1024 * 1024)).toFixed(1);
+        latestReleaseSizeLabel = `${mb} MB`;
+        const sizeEl = document.getElementById("artifactSize");
+        if (sizeEl) {
+          sizeEl.textContent = `${mb} MB (${exeAsset.size.toLocaleString("en-US")} B)`;
+        }
+        document.querySelectorAll(".js-download").forEach((el) => {
+          if (el.textContent && el.textContent.includes("MB)")) {
+            el.innerHTML = el.innerHTML.replace(/\(\d+(?:\.\d+)?\s*MB\)/, `(${mb} MB)`);
+          }
+        });
+      }
+
+      let hash = null;
+      if (exeAsset && typeof exeAsset.digest === "string" && exeAsset.digest.startsWith("sha256:")) {
+        hash = exeAsset.digest.slice("sha256:".length).toUpperCase();
+      } else {
+        const sumAsset = assets.find((a) => a.name === "SHA256SUMS.txt");
+        if (sumAsset?.browser_download_url) {
+          const sumRes = await fetch(sumAsset.browser_download_url);
+          if (sumRes.ok) {
+            const text = (await sumRes.text()).trim();
+            const firstToken = text.split(/\s+/)[0];
+            if (/^[0-9a-fA-F]{64}$/.test(firstToken)) {
+              hash = firstToken.toUpperCase();
+            }
+          }
+        }
+      }
+
+      if (hash) {
+        if (shaValue) shaValue.textContent = hash;
+        modes.desktop.html = modes.desktop.html.replace(/[0-9A-Fa-f]{64}/, hash);
+        if (activeMode === "desktop" && terminalCode) {
+          terminalCode.innerHTML = modes.desktop.html;
+        }
+      }
+    } catch {
+      // Keep static fallback metadata when offline or rate-limited.
+    }
+  }
+  syncLatestRelease();
 
   /* ------------------------------------------------------------------------
      9. FAQ Accordion
